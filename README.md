@@ -10,7 +10,7 @@
 
 ## 技術スタック（予定）
 
-Next.js（TypeScript）／Spring Boot（Java 21）／PostgreSQL／Amazon S3／Render
+Next.js（TypeScript）／Spring Boot（Java 21）／PostgreSQL／Amazon S3／AWS
 
 ## 進め方
 
