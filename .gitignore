@@ -1,0 +1,28 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# 環境変数・秘密情報
+.env
+.env.*
+!.env.example
+*.pem
+
+# Claude Code（個人設定）
+.claude/settings.local.json
+
+# backend (Gradle / Java)
+backend/.gradle/
+backend/build/
+backend/out/
+*.class
+
+# frontend (Node / Next.js)
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+npm-debug.log*
+
