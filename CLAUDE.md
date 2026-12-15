@@ -5,7 +5,8 @@ Culitage（世界遺産ごはん旅団）は、世界遺産の料理を仲間と
 ## 構成
 
 - `docs/`：設計ドキュメント
-- コードはまだない（Phase 3 以降で `backend/`、`frontend/` を足す予定）
+- `prototype/`：Phase 3 の技術検証（作り捨て）。Wikidata の取り出し（`wikidata/`）、世界遺産の JSON（`data/`）、地図の試作（`map/`）。結果は `docs/prototype-results.md`
+- 本番のコードはまだない（Phase 6 で `backend/`、`frontend/` を足す予定）
 
 ## ブランチ運用
 
