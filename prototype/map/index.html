@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>旅団の地図（Phase 3 技術検証）</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; color: #2b2b2b; }
+    header { padding: 10px 14px; background: #fff8ef; border-bottom: 1px solid #eadbc8; }
+    h1 { margin: 0; font-size: 18px; }
+    .stats { margin-top: 4px; font-size: 14px; }
+    .stats b { font-size: 18px; color: #c2410c; }
+    .controls { margin-top: 6px; font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+    #map { height: calc(100vh - 96px); min-height: 360px; }
+    .popup h3 { margin: 0 0 4px; font-size: 15px; }
+    .popup p { margin: 2px 0; font-size: 13px; }
+    .tag { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 12px; background: #eee; }
+    .tag.cultural { background: #fde2c8; } .tag.natural { background: #d5f0d5; } .tag.mixed { background: #e3dcf5; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍲 カレー旅団の世界地図（試作）</h1>
+    <div class="stats">スタンプ <b id="stamps">0</b> / <span id="total">0</span> 遺産・<b id="countries">0</b> か国</div>
+    <div class="controls">
+      <label><input type="checkbox" id="showAll"> すべての世界遺産を表示</label>
+      <span id="note"></span>
+    </div>
+  </header>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 旅団がスタンプを持っている遺産（試作用の固定データ。ユネスコの ID）
+    const STAMPED = [660, 688, 91, 174, 600, 320, 252, 449, 1, 274, 86, 668, 1018];
+
+    // 50m（約 3MB）。110m（約 0.8MB）だと、バチカン、マルタ、シンガポールなど 21 か国がない
+    const NE_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
+    const CATEGORY = { cultural: '文化遺産', natural: '自然遺産', mixed: '複合遺産' };
+
+    const map = L.map('map', { worldCopyJump: true, preferCanvas: true }).setView([25, 20], 2);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | 国境: Natural Earth | 遺産: Wikidata',
+    }).addTo(map);
+
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    Promise.all([
+      fetch('../data/world-heritage-sites.json').then(r => r.json()),
+      fetch(NE_URL).then(r => r.json()),
+    ]).then(([data, ne]) => {
+      const sites = data.sites;
+      const byId = new Map(sites.map(s => [s.id, s]));
+      const stamped = STAMPED.map(id => byId.get(id)).filter(Boolean);
+
+      // Natural Earth の国コード。ISO_A3 が -99 の国（フランス、ノルウェーなど）があるので、ISO_A3_EH を使う
+      const neCode = f => (f.properties.ISO_A3_EH !== '-99' ? f.properties.ISO_A3_EH : f.properties.ADM0_A3);
+      const neNameJa = new Map(ne.features.map(f => [neCode(f), f.properties.NAME_JA]));
+
+      const stampedCountries = new Set(stamped.flatMap(s => s.countries.map(c => c.iso3)));
+      document.getElementById('stamps').textContent = stamped.length;
+      document.getElementById('total').textContent = sites.length.toLocaleString();
+      document.getElementById('countries').textContent = stampedCountries.size;
+
+      // 国に色を付ける
+      L.geoJSON(ne, {
+        style: f => stampedCountries.has(neCode(f))
+          ? { color: '#c2410c', weight: 1, fillColor: '#fb923c', fillOpacity: 0.45 }
+          : { color: '#999', weight: 0.5, fillOpacity: 0 },
+        interactive: false,
+      }).addTo(map);
+
+      const countryNames = s => s.countries.map(c => neNameJa.get(c.iso3) || c.name_en).join('、');
+      const popup = s => `<div class="popup">
+          <h3>${esc(s.name_ja || s.name_en)}</h3>
+          ${s.name_ja ? `<p>${esc(s.name_en)}</p>` : ''}
+          <p>${esc(countryNames(s))}${s.year ? `・${s.year} 年登録` : ''}
+             ${s.category ? `<span class="tag ${s.category}">${CATEGORY[s.category]}</span>` : ''}</p>
+          <p><a href="${s.unesco_url}" target="_blank" rel="noopener">ユネスコ公式</a>
+             ${s.wikipedia_ja ? `・<a href="${s.wikipedia_ja}" target="_blank" rel="noopener">Wikipedia</a>` : ''}</p>
+        </div>`;
+
+      // すべての遺産（小さな灰色の点。チェックで表示）
+      const allLayer = L.layerGroup(sites.filter(s => s.lat != null).map(s =>
+        L.circleMarker([s.lat, s.lon], { radius: 3, color: '#777', weight: 1, fillOpacity: 0.6 }).bindPopup(popup(s))));
+      document.getElementById('showAll').addEventListener('change', e => {
+        e.target.checked ? allLayer.addTo(map) : allLayer.remove();
+      });
+
+      // スタンプのある遺産（大きなピン）
+      stamped.filter(s => s.lat != null).forEach(s =>
+        L.marker([s.lat, s.lon], { title: s.name_ja || s.name_en }).bindPopup(popup(s)).addTo(map));
+
+      // 検証用：Natural Earth にない国の数
+      const neCodes = new Set(ne.features.map(neCode));
+      const allCodes = new Set(sites.flatMap(s => s.countries.map(c => c.iso3)));
+      const missing = [...allCodes].filter(c => !neCodes.has(c));
+      document.getElementById('note').textContent =
+        `（検証：遺産のある ${allCodes.size} か国のうち、地図の国境データにない国 ${missing.length}）`;
+      console.log('Natural Earth にない国:', missing.join(' '));
+      window.__check = { missing, sites: sites.length, countries: allCodes.size };
+    });
+  </script>
+</body>
+</html>
