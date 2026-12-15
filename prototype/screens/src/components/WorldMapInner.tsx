@@ -5,13 +5,12 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useRef } from "react";
-import { countryCode, siteName, useBorders, type BorderLevel } from "@/lib/heritage";
+import { countryCode, siteName, useBorders } from "@/lib/heritage";
 import type { Site } from "@/lib/types";
 
 export type WorldMapProps = {
   sites: Site[]; // ピンを立てる遺産
   colorCountries: Set<string>; // 色を付ける国（ISO 3 文字）
-  borderLevel?: BorderLevel;
   center?: [number, number];
   zoom?: number;
   onSiteClick?: (site: Site) => void;
@@ -29,14 +28,13 @@ const stampIcon = L.divIcon({
 export default function WorldMapInner({
   sites,
   colorCountries,
-  borderLevel = 10,
   center = [25, 20],
   zoom = 1,
   onSiteClick,
   fitToSites = false,
   className = "h-72",
 }: WorldMapProps) {
-  const borders = useBorders(borderLevel);
+  const borders = useBorders();
   const el = useRef<HTMLDivElement>(null);
   const clickRef = useRef(onSiteClick);
   useEffect(() => {
@@ -45,7 +43,8 @@ export default function WorldMapInner({
 
   useEffect(() => {
     if (!el.current) return;
-    const map = L.map(el.current, { worldCopyJump: true, preferCanvas: true, zoomSnap: 0.5 }).setView(center, zoom);
+    // Canvas の描画（preferCanvas）は、動いている途中で画面を離れるとエラーになったので、標準の SVG にする
+    const map = L.map(el.current, { worldCopyJump: true, zoomSnap: 0.5 }).setView(center, zoom);
     // OpenStreetMap のタイル。利用ルール（docs/prototype-results.md 3 章）：出典を見えるように表示する
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
@@ -67,9 +66,10 @@ export default function WorldMapInner({
         .addTo(map);
     }
     // スタンプが 2 つ以上あれば、全部が見えるように合わせる
-    if (fitToSites && points.length > 1) map.fitBounds(points, { padding: [24, 24], maxZoom: 4 });
+    if (fitToSites && points.length > 1) map.fitBounds(points, { padding: [24, 24], maxZoom: 4, animate: false });
     // cacheComponents の Activity で、隠れた画面の effect は片付けられ、戻ると作り直される
     return () => {
+      map.stop();
       map.remove();
     };
     // 中心とズームは最初の表示だけに使う

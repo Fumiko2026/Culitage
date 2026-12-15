@@ -83,6 +83,14 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
 
   const store = useMemo<Store>(() => {
     const userById = (id: string) => state.users.find((u) => u.id === id);
+    const removeMember = (brigadeId: string, userId: string) =>
+      update((st) => ({
+        ...st,
+        brigades: st.brigades.map((b) =>
+          b.id === brigadeId ? { ...b, memberIds: b.memberIds.filter((m) => m !== userId) } : b,
+        ),
+        posts: st.posts.filter((p) => !(p.brigadeId === brigadeId && p.authorId === userId)),
+      }));
     const s: Store = {
       state,
       me: meId ? (userById(meId) ?? null) : null,
@@ -161,10 +169,9 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
         }
         return { ok: true, brigadeId: found.brigade.id };
       },
-      kick: (brigadeId, userId) =>
-        mapBrigade(brigadeId, (b) => ({ ...b, memberIds: b.memberIds.filter((m) => m !== userId) })),
-      leave: (brigadeId) =>
-        mapBrigade(brigadeId, (b) => ({ ...b, memberIds: b.memberIds.filter((m) => m !== meId) })),
+      // 抜けた・キックされた団員の投稿は、その旅団から消す（2026-12-16 決定）。スタンプも投稿から計算し直される
+      kick: (brigadeId, userId) => removeMember(brigadeId, userId),
+      leave: (brigadeId) => removeMember(brigadeId, meId!),
       setTopic: (brigadeId, siteId) =>
         mapBrigade(brigadeId, (b) => ({ ...b, topic: { siteId, setBy: meId!, setAt: now() } })),
 
@@ -195,6 +202,16 @@ export function useStore(): Store {
   const s = useContext(StoreContext);
   if (!s) throw new Error("MockStoreProvider の外で useStore が呼ばれました");
   return s;
+}
+
+/** お題クリア：お題を決めたあとに、その遺産の投稿があるか（FR-TEAM-07）。最初にクリアした投稿を返す */
+export function topicClearPost(posts: Post[], brigade: Brigade): Post | null {
+  const topic = brigade.topic;
+  if (!topic) return null;
+  const cleared = posts
+    .filter((p) => p.brigadeId === brigade.id && p.siteId === topic.siteId && p.createdAt >= topic.setAt)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return cleared[0] ?? null;
 }
 
 /** 旅団のスタンプ＝投稿のある遺産（FR-MAP-01、05。表を作らず投稿から計算する） */

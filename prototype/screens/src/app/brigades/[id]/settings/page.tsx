@@ -89,7 +89,10 @@ export default function BrigadeSettings() {
                   {isLeader && id !== me!.id && (
                     <button
                       className="text-xs font-bold text-red-600"
-                      onClick={() => confirm(`${u?.displayName}さんを旅団から外しますか？`) && kick(brigade.id, id)}
+                      onClick={() =>
+                        confirm(`${u?.displayName}さんを旅団から外しますか？${u?.displayName}さんの投稿も消え、その分のスタンプも消えます。`) &&
+                        kick(brigade.id, id)
+                      }
                     >
                       外す
                     </button>
@@ -118,7 +121,7 @@ export default function BrigadeSettings() {
             variant="danger"
             className="w-full"
             onClick={() => {
-              if (confirm("旅団から抜けますか？")) {
+              if (confirm("旅団から抜けますか？あなたの投稿もこの旅団から消え、その分のスタンプも消えます。")) {
                 leave(brigade.id);
                 router.replace("/brigades");
               }

@@ -11,4 +11,4 @@ npm run dev -- --port 3100
 http://localhost:3100 で、ユーザー ID `demo`、パスワード `demo1234` でログインする。
 
 - 世界遺産のデータ（`public/data/sites.json`）：`prototype/data/world-heritage-sites.json` を 1 行にしたもの（Wikidata、CC0）
-- 国境（`public/data/countries-*.geojson`）：Natural Earth（パブリックドメイン）の 50m の国境を、mapshaper で 5%／10%／20% に簡単にしたもの
+- 国境（`public/data/countries.geojson`）：Natural Earth（パブリックドメイン）の 50m の国境を、mapshaper で 5% に簡単にしたもの

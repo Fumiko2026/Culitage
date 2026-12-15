@@ -6,9 +6,6 @@ import type { Category, Country, Site } from "./types";
 // 世界遺産（Wikidata）と国境（Natural Earth を mapshaper で簡単にしたもの）を public/data から読む。
 // 一度読んだら、モジュールの中で使い回す。
 
-export type BorderLevel = 5 | 10 | 20;
-export const BORDER_LEVELS: BorderLevel[] = [5, 10, 20];
-
 type CountryFeature = GeoJSON.Feature<
   GeoJSON.Geometry,
   { ISO_A3_EH: string; ADM0_A3: string; NAME_JA: string; NAME_EN: string; CONTINENT: string }
@@ -16,7 +13,7 @@ type CountryFeature = GeoJSON.Feature<
 export type CountriesGeoJson = GeoJSON.FeatureCollection<GeoJSON.Geometry, CountryFeature["properties"]>;
 
 let sitesPromise: Promise<Site[]> | null = null;
-const bordersPromises = new Map<BorderLevel, Promise<CountriesGeoJson>>();
+let bordersPromise: Promise<CountriesGeoJson> | null = null;
 
 function loadSites(): Promise<Site[]> {
   sitesPromise ??= fetch("/data/sites.json")
@@ -25,13 +22,10 @@ function loadSites(): Promise<Site[]> {
   return sitesPromise;
 }
 
-function loadBorders(level: BorderLevel): Promise<CountriesGeoJson> {
-  let p = bordersPromises.get(level);
-  if (!p) {
-    p = fetch(`/data/countries-${level}.geojson`).then((r) => r.json());
-    bordersPromises.set(level, p);
-  }
-  return p;
+/** 国境：Natural Earth 50m を mapshaper で 5% に簡単にしたもの（約 140KB。2026-12-16 決定） */
+function loadBorders(): Promise<CountriesGeoJson> {
+  bordersPromise ??= fetch("/data/countries.geojson").then((r) => r.json());
+  return bordersPromise;
 }
 
 /** Natural Earth の国コード。ISO_A3 は -99 の国（フランスなど）があるので ISO_A3_EH を使う */
@@ -62,11 +56,10 @@ export type Heritage = {
   countryByIso: Map<string, Country>;
 };
 
-let heritageCache: Heritage | null = null;
 let heritagePromise: Promise<Heritage> | null = null;
 
 function loadHeritage(): Promise<Heritage> {
-  heritagePromise ??= Promise.all([loadSites(), loadBorders(10)]).then(([sites, borders]) => {
+  heritagePromise ??= Promise.all([loadSites(), loadBorders()]).then(([sites, borders]) => {
     const countryByIso = new Map<string, Country>();
     for (const f of borders.features) {
       const iso3 = countryCode(f as CountryFeature);
@@ -76,19 +69,18 @@ function loadHeritage(): Promise<Heritage> {
         continent: CONTINENT_JA[f.properties.CONTINENT] ?? "その他",
       });
     }
-    heritageCache = { sites, siteById: new Map(sites.map((s) => [s.id, s])), countryByIso };
-    return heritageCache;
+    return { sites, siteById: new Map(sites.map((s) => [s.id, s])), countryByIso };
   });
   return heritagePromise;
 }
 
-/** 世界遺産のデータ（Suspense の中で使う） */
+/** 世界遺産のデータ（Suspense の中で使う）。use() は毎回同じ Promise で呼ぶ（条件付きで呼ばない） */
 export function useHeritage(): Heritage {
-  return heritageCache ?? use(loadHeritage());
+  return use(loadHeritage());
 }
 
-export function useBorders(level: BorderLevel): CountriesGeoJson {
-  return use(loadBorders(level));
+export function useBorders(): CountriesGeoJson {
+  return use(loadBorders());
 }
 
 /** 表示名：日本語名がなければ Wikidata の英語名（FR-SITE-03） */

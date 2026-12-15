@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { PostCard } from "@/components/PostCard";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import WorldMap from "@/components/WorldMap";
-import { BORDER_LEVELS, countryNames, siteName, useHeritage, type BorderLevel } from "@/lib/heritage";
-import { stampedSiteIds, useStore } from "@/lib/mock-store";
+import { countryNames, siteName, useHeritage } from "@/lib/heritage";
+import { stampedSiteIds, topicClearPost, useStore } from "@/lib/mock-store";
 import { useBrigade } from "@/lib/use-brigade";
 
 // 画面 3：旅団ホーム（お題、世界地図、スタンプ数、タイムライン。FR-MAP、FR-POST-04、FR-TEAM-06）
@@ -16,7 +16,6 @@ export default function BrigadeHome() {
   const { state, userById } = useStore();
   const h = useHeritage();
   const router = useRouter();
-  const [borderLevel, setBorderLevel] = useState<BorderLevel>(10);
 
   const posts = useMemo(
     () => state.posts.filter((p) => p.brigadeId === brigade.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -31,28 +30,52 @@ export default function BrigadeHome() {
     [stampedSites],
   );
   const topic = brigade.topic && h.siteById.get(brigade.topic.siteId);
+  const cleared = topicClearPost(state.posts, brigade);
 
   return (
     <>
       <PageHeader title={`🚩 ${brigade.name}`} back="/brigades" />
       <main className="space-y-4 p-4">
         {/* お題 */}
-        <Card className="bg-gradient-to-br from-orange-50 to-amber-50">
-          <p className="text-xs font-bold text-orange-700">🍳 いまのお題</p>
+        <Card className={`bg-gradient-to-br ${cleared ? "from-yellow-100 to-orange-100" : "from-orange-50 to-amber-50"}`}>
+          {cleared ? (
+            <p className="text-sm font-black text-orange-700">🎉 お題クリア！</p>
+          ) : (
+            <p className="text-xs font-bold text-orange-700">🍳 いまのお題</p>
+          )}
           {topic ? (
             <>
               <Link href={`/brigades/${brigade.id}/sites/${topic.id}`} className="mt-1 block text-lg font-bold leading-snug">
                 {siteName(topic)}
               </Link>
               <p className="text-sm text-stone-600">{countryNames(topic, h)}</p>
-              <p className="mt-1 text-xs text-stone-500">{userById(brigade.topic!.setBy)?.displayName ?? "団員"}さんが決めました</p>
+              {cleared ? (
+                <p className="mt-1 text-xs text-stone-600">
+                  {userById(cleared.authorId)?.displayName ?? "団員"}さんが「{cleared.dishName}」を作りました
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-stone-500">{userById(brigade.topic!.setBy)?.displayName ?? "団員"}さんが決めました</p>
+              )}
               <div className="mt-3 flex gap-2">
-                <LinkButton href={`/brigades/${brigade.id}/sites/${topic.id}/new`} className="flex-1">
-                  📷 この料理を投稿
-                </LinkButton>
-                <LinkButton href={`/brigades/${brigade.id}/sites`} variant="secondary">
-                  変える
-                </LinkButton>
+                {cleared ? (
+                  <>
+                    <LinkButton href={`/brigades/${brigade.id}/sites`} className="flex-1">
+                      🔍 次のお題を選ぶ
+                    </LinkButton>
+                    <LinkButton href={`/brigades/${brigade.id}/sites/${topic.id}/new`} variant="secondary">
+                      わたしも作る
+                    </LinkButton>
+                  </>
+                ) : (
+                  <>
+                    <LinkButton href={`/brigades/${brigade.id}/sites/${topic.id}/new`} className="flex-1">
+                      📷 この料理を投稿
+                    </LinkButton>
+                    <LinkButton href={`/brigades/${brigade.id}/sites`} variant="secondary">
+                      変える
+                    </LinkButton>
+                  </>
+                )}
               </div>
             </>
           ) : (
@@ -75,25 +98,11 @@ export default function BrigadeHome() {
             </p>
           </div>
           <WorldMap
-            key={borderLevel}
             sites={stampedSites}
             colorCountries={countries}
-            borderLevel={borderLevel}
             fitToSites
             onSiteClick={(s) => router.push(`/brigades/${brigade.id}/sites/${s.id}`)}
           />
-          <p className="flex items-center gap-2 text-xs text-stone-500">
-            （試作のみ）国境の細かさ：
-            {BORDER_LEVELS.map((l) => (
-              <button
-                key={l}
-                onClick={() => setBorderLevel(l)}
-                className={`rounded-full px-2 py-0.5 ${l === borderLevel ? "bg-orange-600 text-white" : "bg-stone-200"}`}
-              >
-                {l}%
-              </button>
-            ))}
-          </p>
         </section>
 
         {/* タイムライン */}
