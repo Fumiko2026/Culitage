@@ -5,11 +5,12 @@
 ## ドキュメント
 
 - [要件定義](docs/requirements.md)
+- [開発プラン](docs/development-plan.md)
 - [無形文化遺産の食シリーズ 候補一覧](docs/ich-food-candidates.md)
 
 ## 技術スタック（予定）
 
-Next.js（TypeScript）／Spring Boot（Java 21）／PostgreSQL／Amazon S3／Render
+Next.js（TypeScript）／Spring Boot（Java 21）／PostgreSQL／Amazon S3／AWS
 
 ## 進め方
 
