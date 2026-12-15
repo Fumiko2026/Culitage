@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8765", "--directory", "prototype"],
       "port": 8765
+    },
+    {
+      "name": "screens",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "prototype/screens", "run", "dev", "--", "--port", "3100"],
+      "port": 3100
     }
   ]
 }
