@@ -3,6 +3,7 @@ package com.culitage.auth;
 import com.culitage.api.ApiException;
 import com.culitage.api.ErrorCode;
 import com.culitage.api.Validation;
+import com.culitage.photo.PhotoService;
 import com.culitage.user.Me;
 import com.culitage.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -23,11 +24,13 @@ class AuthService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final LoginAttempts attempts;
+    private final PhotoService photos;
     /** ユーザーがいないときも、同じ時間をかけてハッシュを照合する（ユーザーがいるかを、応答の時間で推測されないように） */
     private final String dummyHash;
 
-    AuthService(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts) {
+    AuthService(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts, PhotoService photos) {
         this.users = users;
+        this.photos = photos;
         this.encoder = encoder;
         this.attempts = attempts;
         this.dummyHash = encoder.encode("dummy-password-for-timing");
@@ -81,9 +84,10 @@ class AuthService {
     }
 
     /**
-     * 送られた項目だけを変える。アバター（{@code avatarPhotoId}）は、写真のアップロード（Phase 7 の手順 4）で使えるようにする。
-     * それまでは 400 にする（黙って無視すると、変わったように見えてしまうため）。
+     * 送られた項目だけを変える。{@code avatarPhotoId} は、アバター用にアップロードして検証済みの画像（null で外す）。
+     * 差し替えた・外した古い画像は消す（docs/api-design.md の 4.3 節）。
      */
+    @org.springframework.transaction.annotation.Transactional
     Me updateProfile(UUID id, JsonNode body) {
         Me current = currentUser(id, () -> { });
         Validation v = new Validation();
@@ -92,8 +96,30 @@ class AuthService {
             displayName = body.get("displayName").isString() ? body.get("displayName").asString() : null;
             v.require(Validation.lengthBetween(displayName, 1, 20), "displayName", DISPLAY_NAME_MESSAGE);
         }
-        v.require(!body.has("avatarPhotoId"), "avatarPhotoId", "アバター画像は、まだ設定できません");
+        boolean changeAvatar = body.has("avatarPhotoId");
+        UUID avatar = null;
+        if (changeAvatar && !body.get("avatarPhotoId").isNull()) {
+            try {
+                avatar = UUID.fromString(body.get("avatarPhotoId").asString());
+            } catch (RuntimeException e) {
+                v.require(false, "avatarPhotoId", "写真の ID の形が正しくありません");
+            }
+        }
         v.throwIfInvalid();
-        return users.updateDisplayName(id, displayName.strip());
+
+        users.updateDisplayName(id, displayName.strip());
+        if (changeAvatar) {
+            UUID old = users.avatarPhotoId(id).orElse(null);
+            if (avatar != null && !avatar.equals(old)) {
+                photos.requireUsable(id, avatar, PhotoService.Purpose.AVATAR, "avatarPhotoId");
+            }
+            if (!java.util.Objects.equals(old, avatar)) {
+                users.updateAvatar(id, avatar);
+                if (old != null) {
+                    photos.discard(java.util.List.of(old));
+                }
+            }
+        }
+        return users.findById(id).orElseThrow();
     }
 }

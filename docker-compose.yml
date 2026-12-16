@@ -35,7 +35,7 @@ services:
       - s3-data:/data
 
   # 起動のたびにバケットを作り、CORS を設定する（ブラウザから署名付き POST で直接アップロードするため。
-  # 許すのは、開発のフロント（3000）と E2E のフロント（3100）のオリジンの POST と GET だけ）
+  # 許すのは、開発のフロント（3000。localhost と 127.0.0.1）と E2E のフロント（3100）のオリジンの POST と GET だけ）
   s3-init:
     image: amazon/aws-cli:latest
     depends_on:
@@ -52,7 +52,7 @@ services:
           if aws --endpoint-url http://s3:9000 s3api head-bucket --bucket $$S3_BUCKET 2>/dev/null \
             || aws --endpoint-url http://s3:9000 s3api create-bucket --bucket $$S3_BUCKET 2>/dev/null; then
             aws --endpoint-url http://s3:9000 s3api put-bucket-cors --bucket $$S3_BUCKET --cors-configuration \
-              '{"CORSRules":[{"AllowedOrigins":["http://localhost:3000","http://localhost:3100"],"AllowedMethods":["POST","GET"],"AllowedHeaders":["*"],"MaxAgeSeconds":3000}]}' \
+              '{"CORSRules":[{"AllowedOrigins":["http://localhost:3000","http://127.0.0.1:3000","http://localhost:3100"],"AllowedMethods":["POST","GET"],"AllowedHeaders":["*"],"MaxAgeSeconds":3000}]}' \
               && exit 0
           fi
           sleep 2
@@ -68,6 +68,12 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-culitage}
       DB_USERNAME: ${POSTGRES_USER:-culitage}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-culitage}
+      # サーバーからは compose の中の名前で、ブラウザ（署名付き URL）からは localhost で S3 につなぐ
+      S3_ENDPOINT: http://s3:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-9100}
+      S3_BUCKET: ${S3_BUCKET:-culitage-photos}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-culitage}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-culitage-secret}
     depends_on:
       postgres:
         condition: service_healthy

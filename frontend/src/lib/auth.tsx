@@ -26,7 +26,8 @@ type AuthContextValue = {
   login: (loginId: string, password: string) => Promise<AuthResult>;
   signUp: (loginId: string, password: string, displayName: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
-  updateDisplayName: (displayName: string) => Promise<AuthResult>;
+  /** プロフィールを変える。avatarPhotoId は、アップロードした画像の ID（null で外す） */
+  updateProfile: (patch: { displayName?: string; avatarPhotoId?: string | null }) => Promise<AuthResult>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -109,9 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("anonymous");
   }, []);
 
-  const updateDisplayName = useCallback<AuthContextValue["updateDisplayName"]>(async (displayName) => {
+  const updateProfile = useCallback<AuthContextValue["updateProfile"]>(async (patch) => {
     try {
-      setMe(await api.patch<Me>("/me", { displayName }));
+      setMe(await api.patch<Me>("/me", patch));
       return { ok: true };
     } catch (e) {
       // セッションが切れていたら、ログインしていない状態にする
@@ -124,8 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, me, login, signUp, logout, updateDisplayName }),
-    [status, me, login, signUp, logout, updateDisplayName],
+    () => ({ status, me, login, signUp, logout, updateProfile }),
+    [status, me, login, signUp, logout, updateProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

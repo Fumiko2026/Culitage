@@ -1,12 +1,13 @@
 "use client";
 
 import { SiteName } from "@/components/SiteName";
+import { Timeline } from "@/components/Timeline";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { useBrigade } from "@/lib/brigade-context";
 
-// 画面 3：旅団ホーム。お題（手順 6）、世界地図とスタンプ（手順 5）、タイムライン（手順 4）は、それぞれの手順で足す
+// 画面 3：旅団ホーム（お題、タイムライン。FR-POST-04）。お題を決める（手順 6）、世界地図とスタンプ（手順 5）は、それぞれの手順で足す
 export default function BrigadeHome() {
-  const { brigade } = useBrigade();
+  const { brigade, reload } = useBrigade();
   const topic = brigade.topic;
   return (
     <>
@@ -41,8 +42,21 @@ export default function BrigadeHome() {
             🗺️
           </p>
           <p className="text-sm text-stone-600">団員 {brigade.memberCount} 人</p>
-          <p className="text-xs text-stone-500">世界地図とごはん投稿は、ただいま準備中です</p>
+          <p className="text-xs text-stone-500">世界地図は、ただいま準備中です</p>
         </Card>
+
+        <section className="space-y-3">
+          <h2 className="font-bold">🍽️ タイムライン</h2>
+          <Timeline
+            brigadeId={brigade.id}
+            onChanged={() => void reload()}
+            empty={
+              <>
+                まだ投稿がありません。「🔍 遺産を探す」から世界遺産をえらんで、その土地の料理を作ってみましょう！
+              </>
+            }
+          />
+        </section>
 
         {brigade.memberCount === 1 && (
           <Card className="space-y-2 text-center">

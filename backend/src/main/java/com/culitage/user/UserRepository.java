@@ -1,5 +1,6 @@
 package com.culitage.user;
 
+import com.culitage.photo.PhotoUrls;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,20 +13,34 @@ public class UserRepository {
     public record Credentials(UUID id, String loginId, String passwordHash) {
     }
 
-    private static final String COLUMNS = "id, login_id, display_name";
-
     private final JdbcClient jdbc;
+    private final PhotoUrls urls;
 
-    public UserRepository(JdbcClient jdbc) {
+    public UserRepository(JdbcClient jdbc, PhotoUrls urls) {
         this.jdbc = jdbc;
+        this.urls = urls;
     }
 
-    private static Me me(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
-        return new Me(rs.getObject("id", UUID.class), rs.getString("login_id"), rs.getString("display_name"), null);
+    private Me me(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new Me(rs.getObject("id", UUID.class), rs.getString("login_id"), rs.getString("display_name"),
+                urls.url(rs.getString("avatar_key"), rs.getString("avatar_type")));
     }
 
     public Optional<Me> findById(UUID id) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM users WHERE id = ?").param(id).query(UserRepository::me).optional();
+        return jdbc.sql("""
+                SELECT u.id, u.login_id, u.display_name, ap.storage_key AS avatar_key, ap.content_type AS avatar_type
+                  FROM users u LEFT JOIN photos ap ON ap.id = u.avatar_photo_id
+                 WHERE u.id = ?""").param(id).query(this::me).optional();
+    }
+
+    /** いまのアバターの写真の ID（なければ空） */
+    public Optional<UUID> avatarPhotoId(UUID id) {
+        return jdbc.sql("SELECT avatar_photo_id FROM users WHERE id = ?").param(id).query(UUID.class).optional()
+                .filter(java.util.Objects::nonNull);
+    }
+
+    public void updateAvatar(UUID id, UUID photoId) {
+        jdbc.sql("UPDATE users SET avatar_photo_id = ?, updated_at = now() WHERE id = ?").params(photoId, id).update();
     }
 
     /** ユーザー ID は、大文字小文字を区別せずに探す。 */
@@ -44,12 +59,12 @@ public class UserRepository {
 
     /** 登録する。ユーザー ID が重複したら {@code DuplicateKeyException}。 */
     public Me insert(String loginId, String passwordHash, String displayName) {
-        return jdbc.sql("INSERT INTO users (login_id, password_hash, display_name) VALUES (?, ?, ?) RETURNING " + COLUMNS)
-                .params(loginId, passwordHash, displayName).query(UserRepository::me).single();
+        UUID id = jdbc.sql("INSERT INTO users (login_id, password_hash, display_name) VALUES (?, ?, ?) RETURNING id")
+                .params(loginId, passwordHash, displayName).query(UUID.class).single();
+        return findById(id).orElseThrow();
     }
 
-    public Me updateDisplayName(UUID id, String displayName) {
-        return jdbc.sql("UPDATE users SET display_name = ?, updated_at = now() WHERE id = ? RETURNING " + COLUMNS)
-                .params(displayName, id).query(UserRepository::me).single();
+    public void updateDisplayName(UUID id, String displayName) {
+        jdbc.sql("UPDATE users SET display_name = ?, updated_at = now() WHERE id = ?").params(displayName, id).update();
     }
 }

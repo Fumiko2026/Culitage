@@ -17,7 +17,7 @@ repositories {
     mavenCentral()
 }
 
-// 依存関係は、使う Phase で足す（CLAUDE.md）。S3 の SDK は、写真のアップロード（Phase 7 の手順 4）で足す
+// 依存関係は、使う Phase で足す（CLAUDE.md）
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -26,6 +26,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
+    // 写真の保存（S3。ローカルは S3 互換の RustFS）。Phase 7 の手順 4 で足した
+    implementation(platform("software.amazon.awssdk:bom:2.61.1"))
+    implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
