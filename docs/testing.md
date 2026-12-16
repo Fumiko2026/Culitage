@@ -7,7 +7,7 @@
 | バックエンド（結合） | JUnit 5、Spring Boot Test、MockMvc、Testcontainers（PostgreSQL 18） | `backend/src/test/java/` | `HealthApiTest`（死活）、`SecurityFoundationTest`（401・403・404・500、CSRF）、`SchemaTest`（DB の制約、キック、スタンプ） |
 | API 契約（OpenAPI との一致） | json-schema-validator（バックエンドのテストの中）、Redocly CLI（定義の検査） | `OpenApiContract`、`redocly.yaml` | エラーの形が OpenAPI の `Problem` に合うか、エラーコードの一覧が同じか |
 | フロント（単体） | Vitest、React Testing Library | `frontend/src/**/*.test.ts(x)` | `SiteName.test.tsx`（部品）、`api.test.ts`（API の呼び出し、CSRF） |
-| E2E | Playwright（スマホの画面） | `frontend/e2e/` | `home.spec.ts`（トップページ）。本物のバックエンドを使うシナリオは Phase 8 で足す |
+| E2E | Playwright（スマホの画面）、本物のバックエンド・DB・S3（docker compose の `e2e` プロファイル） | `frontend/e2e/` | `auth.spec.ts`（登録・ログイン・表示名）、`two-users.spec.ts`（招待 → お題 → 写真つき投稿 → スタンプとお題クリア → 団長が削除）、`permissions.spec.ts`（旅団の外の人、団員の権限を API でも確かめる） |
 
 > 結合テスト：画面からは呼ばず、API を実際に呼んで、DB まで通して確かめるテスト。
 > Testcontainers：テストのたびに、Docker で本物の PostgreSQL を起動してくれる道具。
@@ -30,7 +30,7 @@
 | フロントの単体テスト | `cd frontend && npm test` |
 | OpenAPI の検査 | `cd frontend && npm run lint:api` |
 | OpenAPI から型を作り直す（定義を変えたら必ず） | `cd frontend && npm run gen:api` |
-| E2E | `cd frontend && npm run build && npm run e2e`（初回だけ `npx playwright install chromium`） |
+| E2E | `cd frontend && npm run build && npm run e2e`（初回だけ `npx playwright install chromium`）。バックエンドは Playwright が `docker compose --profile e2e up --build` で起動する。終わったら `docker compose --profile e2e down` |
 
 ## バックエンド
 
@@ -92,6 +92,14 @@ OpenApiContract.assertConforms(r, "get", "/brigades/{brigadeId}");  // パスは
 - API を呼ぶ処理のテストは、`fetch` を差し替えて確かめる（`src/lib/api.test.ts` が見本）。
 - API の型は `src/api/schema.d.ts`（OpenAPI から自動で作る。手で書き換えない）。CI は、OpenAPI と型がずれていないかを確かめる。
 
+## E2E の書き方
+
+- テストはそれぞれ新しいユーザーと旅団で動く（`uniqueLoginId`）ので、並べて動かしても干渉しない
+- 2 人のやり取りは、Cookie を共有しない 2 つの画面（`newUserPage`）で確かめる
+- Next.js は前に開いた画面を隠して残すので、要素は `visible(...)` で見えているものに絞る
+- 写真は、ブラウザで読める本物の PNG をテストの中で作って選ぶ（`photo()`）
+- 権限は、画面のボタンの出し分けだけでなく、API を直接呼んでも断られることを確かめる（`page.request`）
+
 ## CI（GitHub Actions）
 
 PR で、変更のあった側だけが動く。
@@ -99,6 +107,7 @@ PR で、変更のあった側だけが動く。
 | ワークフロー | 動くとき | すること |
 |---|---|---|
 | `ci-backend.yml` | `backend/` か `docs/api/` を変えたとき | ビルドと全テスト、Docker イメージのビルド |
-| `ci-frontend.yml` | `frontend/` か `docs/api/` を変えたとき | lint、OpenAPI の検査、型のずれの確認、単体テスト、ビルド、E2E、Docker イメージのビルド |
+| `ci-frontend.yml` | `frontend/` か `docs/api/` を変えたとき | lint、OpenAPI の検査、型のずれの確認、単体テスト、ビルド、Docker イメージのビルド |
+| `ci-e2e.yml` | `frontend/`、`backend/`、`docker-compose.yml` を変えたとき | E2E（本物のバックエンドを docker compose で起動する） |
 
 Dependabot が、毎週月曜に、依存関係・GitHub Actions・Docker イメージの更新を PR にする（`.github/dependabot.yml`）。

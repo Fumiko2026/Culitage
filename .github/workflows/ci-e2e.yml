@@ -1,0 +1,64 @@
+name: CI E2E
+
+# E2E（Playwright）。本物のバックエンド・DB・S3（docker compose の e2e プロファイル）と、ビルドしたフロントを使う。
+# フロントとバックエンドの両方に関わるので、どちらかに変更があるときに実行する
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "docker-compose.yml"
+      - ".nvmrc"
+      - ".github/workflows/ci-e2e.yml"
+
+concurrency:
+  group: ci-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      # バックエンドのイメージのビルドと起動（docker compose）は、Playwright の webServer が行う
+      - name: E2E
+        run: npm run e2e
+
+      - name: Backend logs
+        if: failure()
+        working-directory: .
+        run: docker compose --profile e2e logs --no-color backend | tail -300
+
+      # 失敗したテストのスクリーンショットと操作の記録（trace.zip。`npx playwright show-trace` で開く）
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7

@@ -25,7 +25,7 @@ export type WorldMapProps = {
 
 const stampIcon = L.divIcon({
   className: "",
-  html: '<div class="stamp-pin">🍽️</div>',
+  html: '<div class="stamp-pin" aria-hidden="true">🍽️</div>',
   iconSize: [30, 30],
   iconAnchor: [15, 15],
 });
@@ -78,9 +78,11 @@ export default function WorldMapInner({
     for (const s of sites) {
       if (s.latitude == null || s.longitude == null) continue;
       points.push([s.latitude, s.longitude]);
-      L.marker([s.latitude, s.longitude], { icon: stampIcon, title: s.name, alt: s.name, keyboard: true })
+      const marker = L.marker([s.latitude, s.longitude], { icon: stampIcon, title: s.name, keyboard: true })
         .on("click", () => clickRef.current?.(s.id))
         .addTo(map);
+      // ピン（ボタン）の読み上げの名前を、遺産の名前にする（絵文字の 🍽️ ではなく）
+      marker.getElement()?.setAttribute("aria-label", s.name);
     }
     if (fitToSites && points.length > 1) map.fitBounds(points, { padding: [24, 24], maxZoom: 4, animate: false });
     // 画面を離れるときは、地図を片付ける（cacheComponents では、隠れた画面の effect も片付けられ、戻ると作り直される）
