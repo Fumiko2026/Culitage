@@ -106,6 +106,12 @@ class BrigadeRepository {
                 new Topic(t.site(), t.setBy(), t.setAt(), cleared));
     }
 
+    /** お題を決める（決めた人と、いまの日時を記録する。FR-TEAM-06） */
+    void setTopic(UUID brigadeId, int siteId, UUID setBy) {
+        jdbc.sql("UPDATE brigades SET topic_site_id = ?, topic_set_by = ?, topic_set_at = now() WHERE id = ?")
+                .params(siteId, setBy, brigadeId).update();
+    }
+
     void rename(UUID brigadeId, String name) {
         jdbc.sql("UPDATE brigades SET name = ? WHERE id = ?").params(name, brigadeId).update();
     }

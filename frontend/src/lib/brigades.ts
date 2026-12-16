@@ -9,6 +9,7 @@ export type Brigade = S["Brigade"];
 export type Member = S["Member"];
 export type Invite = S["Invite"];
 export type InvitePreview = S["InvitePreview"];
+export type Topic = S["Topic"];
 
 export const brigadesApi = {
   list: () => api.get<BrigadeSummary[]>("/brigades"),
@@ -16,6 +17,7 @@ export const brigadesApi = {
   get: (id: string) => api.get<Brigade>(`/brigades/${id}`),
   rename: (id: string, name: string) => api.patch<Brigade>(`/brigades/${id}`, { name }),
   remove: (id: string) => api.delete<void>(`/brigades/${id}`),
+  setTopic: (id: string, siteId: number) => api.put<Topic>(`/brigades/${id}/topic`, { siteId }),
   members: (id: string) => api.get<Member[]>(`/brigades/${id}/members`),
   kick: (id: string, userId: string) => api.delete<void>(`/brigades/${id}/members/${userId}`),
   leave: (id: string) => api.post<void>(`/brigades/${id}/leave`),

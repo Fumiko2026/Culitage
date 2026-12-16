@@ -2,15 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { SiteName } from "@/components/SiteName";
 import { Timeline } from "@/components/Timeline";
+import { TopicCard } from "@/components/TopicCard";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { WorldMap } from "@/components/WorldMap";
 import { useBrigade } from "@/lib/brigade-context";
 import { useHeritage } from "@/lib/heritage";
 import { useStamps } from "@/lib/stamps";
 
-// 画面 3：旅団ホーム（お題、世界地図とスタンプ、タイムライン。FR-MAP、FR-POST-04）。お題を決めるのは手順 6 で足す
+// 画面 3：旅団ホーム（お題とお題クリア、世界地図とスタンプ、タイムライン。FR-TEAM-06、07、FR-MAP、FR-POST-04）
 export default function BrigadeHome() {
   const { brigade, reload } = useBrigade();
   const { heritage: h } = useHeritage();
@@ -33,29 +33,7 @@ export default function BrigadeHome() {
     <>
       <PageHeader title={`🚩 ${brigade.name}`} back="/brigades" />
       <main className="space-y-4 p-4">
-        <Card className="bg-gradient-to-br from-orange-50 to-amber-50">
-          {topic?.clearedBy ? (
-            <p className="text-sm font-black text-orange-700">🎉 お題クリア！</p>
-          ) : (
-            <p className="text-xs font-bold text-orange-700">🍳 いまのお題</p>
-          )}
-          {topic ? (
-            <>
-              <p className="mt-1 text-lg font-bold leading-snug">
-                <SiteName site={topic.site} />
-              </p>
-              {topic.clearedBy ? (
-                <p className="mt-1 text-xs text-stone-600">
-                  {topic.clearedBy.author.displayName}さんが「{topic.clearedBy.dishName}」を作りました
-                </p>
-              ) : (
-                topic.setBy && <p className="mt-1 text-xs text-stone-500">{topic.setBy.displayName}さんが決めました</p>
-              )}
-            </>
-          ) : (
-            <p className="mt-1 text-sm text-stone-600">まだお題がありません。お題の機能は、もうすぐ使えるようになります。</p>
-          )}
-        </Card>
+        <TopicCard brigadeId={brigade.id} topic={topic} />
 
         <section className="space-y-2">
           <div className="flex items-end justify-between gap-2">
