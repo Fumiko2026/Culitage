@@ -62,9 +62,9 @@ function BrigadeFrame({ children }: { children: React.ReactNode }) {
   }
 
   const base = `/brigades/${id}`;
-  // 「遺産を探す」は、世界遺産の画面（Phase 7 の手順 3）で足す
   const tabs = [
     { href: base, label: "ホーム", icon: "🏠", active: pathname === base },
+    { href: `${base}/sites`, label: "遺産を探す", icon: "🔍", active: pathname.startsWith(`${base}/sites`) },
     { href: `${base}/settings`, label: "旅団の設定", icon: "⚙️", active: pathname.startsWith(`${base}/settings`) },
   ];
 
@@ -72,7 +72,7 @@ function BrigadeFrame({ children }: { children: React.ReactNode }) {
     <BrigadeContext.Provider value={value}>
       <div className="pb-20">
         {children}
-        <nav className="fixed bottom-0 left-1/2 z-[1000] grid w-full max-w-md -translate-x-1/2 grid-cols-2 border-t border-amber-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <nav className="fixed bottom-0 left-1/2 z-[1000] grid w-full max-w-md -translate-x-1/2 grid-cols-3 border-t border-amber-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           {tabs.map((t) => (
             <Link
               key={t.href}
