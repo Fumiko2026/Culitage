@@ -1,6 +1,9 @@
 version: 2
 
-# 依存関係とベースイメージ、GitHub Actions の更新を、週 1 回まとめて PR にする
+# 依存関係とベースイメージ、GitHub Actions の更新を、週 1 回まとめて PR にする。
+# 大きな版の更新（メジャーバージョン。例：Java 21 → 25、TypeScript 5 → 7）は、自動の PR にしない（2026-12-16 決定）。
+# 大きな版は、使い方が変わって壊れることがあるので、上げるときは自分で調べて PR を作る。
+# セキュリティの更新は、この設定に関係なく届く（ignore の update-types は、ふだんの版の更新だけに効く）。
 updates:
   - package-ecosystem: gradle
     directory: /backend
@@ -8,6 +11,9 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       gradle-dependencies:
         patterns: ["*"]
@@ -18,6 +24,9 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-dependencies:
         patterns: ["*"]
@@ -28,6 +37,9 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       github-actions:
         patterns: ["*"]
@@ -40,6 +52,9 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
@@ -47,3 +62,6 @@ updates:
       interval: weekly
       day: monday
       timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
