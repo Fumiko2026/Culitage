@@ -7,7 +7,10 @@ Culitage（世界遺産ごはん旅団）は、世界遺産の料理を仲間と
 - `docs/`：設計ドキュメント
 - `prototype/`：Phase 3 の技術検証（作り捨て）。Wikidata の取り出し（`wikidata/`）、世界遺産の JSON（`data/`）、地図の試作（`map/`）。結果は `docs/prototype-results.md`
 - `prototype/screens/`：Phase 4 の画面のプロトタイプ（Next.js。データはブラウザの localStorage。作り捨て）
-- 本番のコードはまだない（Phase 6 で `backend/`、`frontend/` を足す予定）
+- `backend/src/main/resources/db/migration/`：DB のマイグレーション（Flyway）。`V2__heritage_data.sql` は `tools/heritage/make_migration.py` で作る（手で書き換えない）。一度 main に入ったマイグレーションは書き換えず、新しい番号のファイルで足す
+- `tools/`：データを作る・確かめるスクリプト（`heritage/`：世界遺産のマイグレーションを作る、`db/`：スキーマの確認）
+- `docs/api/openapi.yaml`：API の定義。`docs/api-design.md` と食い違ったら、先に `api-design.md` を直す
+- 本番のコードはまだない（Phase 6 で `backend/` の残りと `frontend/` を足す予定）
 
 ## ブランチ運用
 

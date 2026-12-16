@@ -1,0 +1,1359 @@
+openapi: 3.1.0
+info:
+  title: Culitage API
+  version: 0.1.0
+  description: |
+    Culitage（世界遺産ごはん旅団）の REST API。共通方針（認証、CSRF、エラーの形、ページ分け、権限）は
+    [api-design.md](../api-design.md) を参照。この定義と食い違ったら、先に api-design.md を直す。
+
+    - 認証はセッション Cookie（`SESSION`）。状態を変える API は `X-XSRF-TOKEN` ヘッダーが必要
+    - 団員でない旅団（その投稿・招待リンクの一覧を含む）は 404、団員だが権限がないものは 403
+    - 写真とアバターの `url` は、署名付きの GET の URL（期限 15 分）
+servers:
+  - url: /api
+    description: 同一オリジン（ALB が Spring Boot へ振り分ける）
+
+tags:
+  - name: auth
+    description: 認証・プロフィール
+  - name: brigades
+    description: 旅団・団員・お題・スタンプ
+  - name: invites
+    description: 招待リンク
+  - name: sites
+    description: 世界遺産
+  - name: posts
+    description: ごはん投稿
+  - name: uploads
+    description: 写真のアップロード
+
+security:
+  - sessionCookie: []
+    csrfHeader: []
+
+paths:
+  # ---------------------------------------------------------------- 認証・プロフィール
+  /csrf:
+    get:
+      tags: [auth]
+      operationId: getCsrf
+      summary: CSRF トークンを発行する
+      description: '`XSRF-TOKEN` Cookie（JS から読める）にトークンが入る。状態を変える API では、その値を `X-XSRF-TOKEN` ヘッダーで送る。'
+      security: []
+      responses:
+        '204':
+          description: 発行した（Cookie に入る）
+  /auth/signup:
+    post:
+      tags: [auth]
+      operationId: signup
+      summary: 新規登録（ログイン済みになる）
+      description: FR-AUTH-01
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: 登録した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: ログイン
+      description: FR-AUTH-02。失敗の理由（ユーザー ID がない、パスワードが違う）は区別しない。
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: ログインした
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: ログアウト
+      description: FR-AUTH-02
+      responses:
+        '204':
+          description: ログアウトした
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: 自分の情報
+      description: FR-AUTH-03
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 自分の情報
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    patch:
+      tags: [auth]
+      operationId: updateMe
+      summary: プロフィールの変更
+      description: FR-AUTH-03。送った項目だけを変える。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          description: 変えた
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ---------------------------------------------------------------- 旅団
+  /brigades:
+    get:
+      tags: [brigades]
+      operationId: listMyBrigades
+      summary: 自分の旅団の一覧
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 自分が団員の旅団（参加した順）
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrigadeSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags: [brigades]
+      operationId: createBrigade
+      summary: 旅団を作る（作った人が団長）
+      description: FR-TEAM-01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrigadeNameRequest'
+      responses:
+        '201':
+          description: 作った
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brigade'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /brigades/{brigadeId}:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    get:
+      tags: [brigades]
+      operationId: getBrigade
+      summary: 旅団（旅団ホームの上の部分）
+      description: 団員だけ。FR-TEAM-06、FR-TEAM-07
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 旅団
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brigade'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [brigades]
+      operationId: renameBrigade
+      summary: 旅団名を変える
+      description: 団長だけ（団員は 403）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrigadeNameRequest'
+      responses:
+        '200':
+          description: 変えた
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brigade'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [brigades]
+      operationId: deleteBrigade
+      summary: 旅団を削除する
+      description: 団長だけ（団員は 403）。団員、投稿、写真、招待リンクも消える。元に戻せない。
+      responses:
+        '204':
+          description: 削除した
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /brigades/{brigadeId}/topic:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    put:
+      tags: [brigades]
+      operationId: setTopic
+      summary: お題を決める・変える
+      description: 団員だけ。決めた人と日時を記録する。FR-TEAM-06
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [siteId]
+              properties:
+                siteId:
+                  $ref: '#/components/schemas/SiteId'
+      responses:
+        '200':
+          description: 決めた
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Topic'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /brigades/{brigadeId}/stamps:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    get:
+      tags: [brigades]
+      operationId: getStamps
+      summary: スタンプと地図の色
+      description: 団員だけ。投稿から計算する。FR-MAP-01、FR-MAP-02、FR-MAP-04、FR-MAP-05
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: スタンプ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StampMap'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /brigades/{brigadeId}/members:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    get:
+      tags: [brigades]
+      operationId: listMembers
+      summary: 団員の一覧
+      description: 団員だけ。団長が先、ほかは参加した順。FR-TEAM-04
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 団員
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /brigades/{brigadeId}/members/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [brigades]
+      operationId: kickMember
+      summary: 団員をキックする
+      description: |
+        団長だけ（団員は 403）。その人の、この旅団への投稿・写真・招待リンクも消える。FR-TEAM-05
+        団長が自分を指定したら 409。団員でない人を指定したら 404。
+      responses:
+        '204':
+          description: キックした
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /brigades/{brigadeId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    post:
+      tags: [brigades]
+      operationId: leaveBrigade
+      summary: 旅団から抜ける
+      description: 団員だけ。自分の、この旅団への投稿・写真・招待リンクも消える。団長は 409（旅団を削除する）。FR-TEAM-05
+      responses:
+        '204':
+          description: 抜けた
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ---------------------------------------------------------------- 招待リンク
+  /brigades/{brigadeId}/invites:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    get:
+      tags: [invites]
+      operationId: listInvites
+      summary: 有効な招待リンクの一覧
+      description: 団員だけ。期限切れと無効にしたものは含めない。新しい順。FR-TEAM-02
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 招待リンク
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invite'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [invites]
+      operationId: createInvite
+      summary: 招待リンクを発行する
+      description: 団員だけ。7 日間有効、回数の上限なし。FR-TEAM-02
+      responses:
+        '201':
+          description: 発行した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /brigades/{brigadeId}/invites/{inviteId}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+      - $ref: '#/components/parameters/InviteId'
+    post:
+      tags: [invites]
+      operationId: revokeInvite
+      summary: 招待リンクを無効にする
+      description: 発行した本人と団長だけ（ほかの団員は 403）。すでに無効・期限切れでも 204。FR-TEAM-02
+      responses:
+        '204':
+          description: 無効にした
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /invites/{inviteId}:
+    parameters:
+      - $ref: '#/components/parameters/InviteId'
+    get:
+      tags: [invites]
+      operationId: getInvite
+      summary: 招待リンクを開く
+      description: |
+        ログインしている人ならだれでも。旅団名と団員数だけを返す（団員の名前や投稿は返さない）。
+        ない ID は 404。FR-TEAM-03
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 招待リンクの状態
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePreview'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /invites/{inviteId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/InviteId'
+    post:
+      tags: [invites]
+      operationId: acceptInvite
+      summary: 旅団に参加する
+      description: 期限切れ・無効は 410、すでに団員なら 409。FR-TEAM-03
+      responses:
+        '200':
+          description: 参加した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrigadeSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+
+  # ---------------------------------------------------------------- 世界遺産
+  /sites:
+    get:
+      tags: [sites]
+      operationId: listSites
+      summary: 全世界遺産と国の一覧
+      description: |
+        ログインしている人ならだれでも。全 1,273 件を 1 回で返す。検索と絞り込みは画面で行う。
+        `Cache-Control: private, max-age=86400` と `ETag` を付ける。FR-SITE-01、FR-SITE-03
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 世界遺産と国
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteCatalog'
+        '304':
+          description: 変わっていない（`If-None-Match` が `ETag` と同じ）
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /sites/{siteId}:
+    parameters:
+      - name: siteId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSite
+      summary: 世界遺産の詳細
+      description: FR-SITE-02
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 世界遺産
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------------------------------------------------------------- ごはん投稿
+  /brigades/{brigadeId}/posts:
+    parameters:
+      - $ref: '#/components/parameters/BrigadeId'
+    get:
+      tags: [posts]
+      operationId: listPosts
+      summary: 投稿の一覧（新しい順）
+      description: 団員だけ。`siteId` を付けると、その遺産の投稿だけ。FR-POST-04、FR-SITE-04、FR-MAP-03
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: siteId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SiteId'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: before
+          in: query
+          required: false
+          description: この投稿 ID より古いものを返す（前の応答の `nextBefore`）
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 投稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [posts]
+      operationId: createPost
+      summary: 投稿する
+      description: 団員だけ。写真は、自分がアップロードした、検証済みで未使用の料理の写真を 1〜4 枚。FR-POST-01、FR-POST-02、FR-TEAM-07
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: 投稿した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedPost'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /posts/{postId}:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [posts]
+      operationId: getPost
+      summary: 投稿を 1 件読む
+      description: その旅団の団員だけ（ほかは 404）。FR-POST-03
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 投稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [posts]
+      operationId: updatePost
+      summary: 投稿を編集する
+      description: |
+        投稿した本人だけ（団長でも、他人の投稿は 403）。送った項目だけを変える。遺産は変えられない。
+        `photoIds` は、並べた順の全写真で置き換える。外した写真は消える。FR-POST-03
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: 編集した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [posts]
+      operationId: deletePost
+      summary: 投稿を削除する
+      description: 投稿した本人と団長だけ（ほかの団員は 403）。写真も消える。FR-POST-03、FR-MAP-05
+      responses:
+        '204':
+          description: 削除した
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------------------------------------------------------------- 写真のアップロード
+  /uploads:
+    post:
+      tags: [uploads]
+      operationId: startUpload
+      summary: 写真のアップロードを始める
+      description: |
+        種類とサイズを確かめ、S3 への署名付き POST（期限 5 分）を返す。
+        ブラウザは `url` に、`fields` のすべてと `file`（最後）をフォームで送る。FR-POST-06、FR-AUTH-03
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartUploadRequest'
+      responses:
+        '201':
+          description: 始めた
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadTicket'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /uploads/{photoId}/complete:
+    parameters:
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [uploads]
+      operationId: completeUpload
+      summary: アップロードの完了を伝える
+      description: |
+        アップロードした本人だけ（ほかは 404）。S3 のファイルのサイズと先頭のバイトを確かめる。
+        合わなければ、ファイルと記録を消して 400。FR-POST-06
+      responses:
+        '200':
+          description: 検証済みになった
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: SESSION
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+
+  parameters:
+    BrigadeId:
+      name: brigadeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InviteId:
+      name: inviteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationFailed:
+      description: 入力が正しくない（VALIDATION_FAILED）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: ログインしていない（UNAUTHENTICATED）、ログインの失敗（BAD_CREDENTIALS）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: 権限がない（FORBIDDEN）、CSRF トークンがない・正しくない（CSRF_INVALID）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: ない、または団員でないので見せない（NOT_FOUND）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: いまの状態ではできない（LOGIN_ID_TAKEN、ALREADY_MEMBER、CONFLICT）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: 招待リンクが使えない（INVITE_EXPIRED、INVITE_REVOKED）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyAttempts:
+      description: ログインの失敗が続いた（TOO_MANY_ATTEMPTS）。15 分たつまでログインできない
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    # ------------------------------------------------------------ 共通
+    Problem:
+      type: object
+      description: RFC 9457 の Problem Details
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - UNAUTHENTICATED
+            - BAD_CREDENTIALS
+            - FORBIDDEN
+            - CSRF_INVALID
+            - NOT_FOUND
+            - LOGIN_ID_TAKEN
+            - ALREADY_MEMBER
+            - CONFLICT
+            - INVITE_EXPIRED
+            - INVITE_REVOKED
+            - TOO_MANY_ATTEMPTS
+            - INTERNAL_ERROR
+        detail:
+          type: string
+        errors:
+          type: array
+          description: 入力の検証のときだけ
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    SignedUrl:
+      type: string
+      format: uri
+      description: 署名付きの GET の URL（期限 15 分）
+
+    # ------------------------------------------------------------ ユーザー
+    SignupRequest:
+      type: object
+      required: [loginId, password, displayName]
+      properties:
+        loginId:
+          type: string
+          pattern: '^[A-Za-z0-9_]{3,20}$'
+        password:
+          type: string
+          minLength: 8
+          description: 8〜72 バイト
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 20
+    LoginRequest:
+      type: object
+      required: [loginId, password]
+      properties:
+        loginId:
+          type: string
+        password:
+          type: string
+    UpdateMeRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 20
+        avatarPhotoId:
+          type: [string, 'null']
+          format: uuid
+          description: アップロードしたアバターの写真（purpose が avatar、検証済み）。null でアバターを外す
+    Me:
+      type: object
+      required: [id, loginId, displayName, avatarUrl]
+      properties:
+        id:
+          type: string
+          format: uuid
+        loginId:
+          type: string
+        displayName:
+          type: string
+        avatarUrl:
+          oneOf:
+            - $ref: '#/components/schemas/SignedUrl'
+            - type: 'null'
+    UserSummary:
+      type: object
+      required: [id, displayName, avatarUrl]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          oneOf:
+            - $ref: '#/components/schemas/SignedUrl'
+            - type: 'null'
+
+    # ------------------------------------------------------------ 旅団
+    Role:
+      type: string
+      enum: [leader, member]
+      description: leader＝団長、member＝団員
+    BrigadeNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 30
+    BrigadeSummary:
+      type: object
+      description: 旅団一覧の 1 行
+      required: [id, name, myRole, memberCount, stampCount, topicSite]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        myRole:
+          $ref: '#/components/schemas/Role'
+        memberCount:
+          type: integer
+        stampCount:
+          type: integer
+        topicSite:
+          oneOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: 'null'
+    Brigade:
+      type: object
+      required: [id, name, myRole, memberCount, createdAt, topic]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        myRole:
+          $ref: '#/components/schemas/Role'
+        memberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        topic:
+          oneOf:
+            - $ref: '#/components/schemas/Topic'
+            - type: 'null'
+    Topic:
+      type: object
+      description: お題（FR-TEAM-06）とお題クリア（FR-TEAM-07）
+      required: [site, setBy, setAt, clearedBy]
+      properties:
+        site:
+          $ref: '#/components/schemas/SiteRef'
+        setBy:
+          description: 決めた人（旅団を抜けていても出す）
+          oneOf:
+            - $ref: '#/components/schemas/UserSummary'
+            - type: 'null'
+        setAt:
+          type: string
+          format: date-time
+        clearedBy:
+          description: お題を決めた後の、お題の遺産への最初の投稿。まだなら null
+          oneOf:
+            - $ref: '#/components/schemas/PostRef'
+            - type: 'null'
+    Member:
+      type: object
+      required: [user, role, joinedAt]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        role:
+          $ref: '#/components/schemas/Role'
+        joinedAt:
+          type: string
+          format: date-time
+    StampMap:
+      type: object
+      required: [stamps, countryCodes, stampCount, countryCount, totalSites]
+      properties:
+        stamps:
+          type: array
+          items:
+            type: object
+            required: [siteId, firstPostedAt, postCount]
+            properties:
+              siteId:
+                $ref: '#/components/schemas/SiteId'
+              firstPostedAt:
+                type: string
+                format: date-time
+              postCount:
+                type: integer
+        countryCodes:
+          type: array
+          description: 色を付ける国（ISO 3166-1 の 3 文字）
+          items:
+            $ref: '#/components/schemas/CountryCode'
+        stampCount:
+          type: integer
+        countryCount:
+          type: integer
+        totalSites:
+          type: integer
+          description: 全世界遺産の数（「12 / 1,273 遺産」の分母）
+
+    # ------------------------------------------------------------ 招待リンク
+    Invite:
+      type: object
+      required: [id, createdBy, createdAt, expiresAt, canRevoke]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: 画面の URL は /join/{id}
+        createdBy:
+          $ref: '#/components/schemas/UserSummary'
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        canRevoke:
+          type: boolean
+          description: 自分が無効にできるか（発行した本人か団長）
+    InvitePreview:
+      type: object
+      required: [status, brigade, alreadyMember]
+      properties:
+        status:
+          type: string
+          enum: [active, expired, revoked]
+        brigade:
+          type: object
+          required: [id, name, memberCount]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            memberCount:
+              type: integer
+        alreadyMember:
+          type: boolean
+
+    # ------------------------------------------------------------ 世界遺産
+    SiteId:
+      type: integer
+      minimum: 1
+      description: ユネスコの登録番号
+    CountryCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: ISO 3166-1 の 3 文字のコード
+    Category:
+      type: string
+      enum: [cultural, natural, mixed]
+      description: 文化／自然／複合
+    SiteRef:
+      type: object
+      description: 投稿やお題に付ける、遺産の名前だけ
+      required: [id, nameJa, nameEn]
+      properties:
+        id:
+          $ref: '#/components/schemas/SiteId'
+        nameJa:
+          type: [string, 'null']
+          description: ない遺産は null（画面は nameEn を出す。FR-SITE-03）
+        nameEn:
+          type: string
+    SiteSummary:
+      type: object
+      required: [id, nameJa, nameEn, category, inscribedYear, latitude, longitude, countryCodes]
+      properties:
+        id:
+          $ref: '#/components/schemas/SiteId'
+        nameJa:
+          type: [string, 'null']
+        nameEn:
+          type: string
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/Category'
+            - type: 'null'
+        inscribedYear:
+          type: [integer, 'null']
+        latitude:
+          type: [number, 'null']
+        longitude:
+          type: [number, 'null']
+        countryCodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountryCode'
+    SiteDetail:
+      allOf:
+        - $ref: '#/components/schemas/SiteSummary'
+        - type: object
+          required: [unescoUrl, wikipediaJaUrl, wikipediaEnUrl, countries]
+          properties:
+            unescoUrl:
+              type: string
+              format: uri
+              description: https://whc.unesco.org/en/list/{id}
+            wikipediaJaUrl:
+              type: [string, 'null']
+              format: uri
+            wikipediaEnUrl:
+              type: [string, 'null']
+              format: uri
+            countries:
+              type: array
+              items:
+                $ref: '#/components/schemas/Country'
+    Country:
+      type: object
+      required: [code, nameJa, nameEn, continent]
+      properties:
+        code:
+          $ref: '#/components/schemas/CountryCode'
+        nameJa:
+          type: string
+        nameEn:
+          type: string
+        continent:
+          type: string
+          description: Natural Earth の大陸名（英語。Asia、Europe など）
+    SiteCatalog:
+      type: object
+      required: [sites, countries, attribution]
+      properties:
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteSummary'
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Country'
+        attribution:
+          type: string
+          description: 出典（Wikidata、Natural Earth）
+
+    # ------------------------------------------------------------ ごはん投稿
+    Photo:
+      type: object
+      required: [id, url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          $ref: '#/components/schemas/SignedUrl'
+    PostRef:
+      type: object
+      description: お題クリアに出す、投稿の要約
+      required: [id, dishName, author, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        dishName:
+          type: string
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        createdAt:
+          type: string
+          format: date-time
+    Post:
+      type: object
+      required: [id, brigadeId, site, author, dishName, memo, recipe, referenceUrl, photos, createdAt, updatedAt,
+                 canEdit, canDelete]
+      properties:
+        id:
+          type: string
+          format: uuid
+        brigadeId:
+          type: string
+          format: uuid
+        site:
+          $ref: '#/components/schemas/SiteRef'
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        dishName:
+          type: string
+        memo:
+          type: string
+        recipe:
+          type: string
+        referenceUrl:
+          type: [string, 'null']
+          format: uri
+        photos:
+          type: array
+          description: 並べた順（1〜4 枚）
+          minItems: 1
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/Photo'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        canEdit:
+          type: boolean
+          description: 自分が編集できるか（投稿した本人）
+        canDelete:
+          type: boolean
+          description: 自分が削除できるか（投稿した本人か団長）
+    CreatedPost:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+        - type: object
+          required: [topicCleared]
+          properties:
+            topicCleared:
+              type: boolean
+              description: この投稿で、お題クリアになったか（画面でお祝いを出す）
+    PostPage:
+      type: object
+      required: [items, nextBefore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+        nextBefore:
+          type: [string, 'null']
+          format: uuid
+          description: 続きを読むときの before。null なら、もうない
+    CreatePostRequest:
+      type: object
+      required: [siteId, dishName, photoIds]
+      properties:
+        siteId:
+          $ref: '#/components/schemas/SiteId'
+        dishName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        memo:
+          type: string
+          maxLength: 300
+          default: ''
+        recipe:
+          type: string
+          maxLength: 3000
+          default: ''
+        referenceUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2000
+          pattern: '^https?://'
+        photoIds:
+          type: array
+          description: 並べた順
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    UpdatePostRequest:
+      type: object
+      properties:
+        dishName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        memo:
+          type: string
+          maxLength: 300
+        recipe:
+          type: string
+          maxLength: 3000
+        referenceUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2000
+          pattern: '^https?://'
+        photoIds:
+          type: array
+          description: 並べた順の全写真（いまの写真と、新しくアップロードした写真）。外した写真は消える
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+
+    # ------------------------------------------------------------ 写真のアップロード
+    StartUploadRequest:
+      type: object
+      required: [purpose, contentType, sizeBytes]
+      properties:
+        purpose:
+          type: string
+          enum: [post, avatar]
+          description: post＝料理の写真、avatar＝アバター
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+    UploadTicket:
+      type: object
+      required: [photoId, url, fields, expiresAt]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          description: S3 の POST の送り先
+        fields:
+          type: object
+          description: フォームに入れる項目（key、Content-Type、policy、署名など）
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time

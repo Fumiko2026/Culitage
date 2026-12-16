@@ -1,7 +1,7 @@
 # 世界遺産（ユネスコの登録物件）の一覧を Wikidata から取り出す。
 # P757 = World Heritage Site ID。構成資産（例：1110-001）は除き、
 # 物件の ID（数字のみ、または bis/ter/quater/rev 付き：拡張・変更された物件）だけを取る。
-SELECT ?id ?rawId ?item ?en ?ja ?coord ?iso2 ?iso3 ?countryEn ?countryGone ?year ?crit
+SELECT ?id ?rawId ?item ?en ?mul ?ja ?coord ?iso2 ?iso3 ?countryEn ?countryGone ?year ?crit
        ?p31whs ?p1435whs ?ended ?sitelinks ?jawiki ?enwiki WHERE {
   ?item wdt:P757 ?rawId .
   FILTER(REGEX(?rawId, "^[0-9]+(bis|ter|quater|rev)?$"))
@@ -12,6 +12,8 @@ SELECT ?id ?rawId ?item ?en ?ja ?coord ?iso2 ?iso3 ?countryEn ?countryGone ?year
     FILTER(REGEX(?pid, "^[0-9]+(bis|ter|quater|rev)?$") && REPLACE(?pid, "[a-z]+$", "") = ?id)
   }
   OPTIONAL { ?item rdfs:label ?en . FILTER(LANG(?en) = "en") }
+  # 英語のラベルが「多言語（mul）」のラベルに移されている項目がある（2026-12-16 確認。例：Stećci、ビガン）
+  OPTIONAL { ?item rdfs:label ?mul . FILTER(LANG(?mul) = "mul") }
   OPTIONAL { ?item rdfs:label ?ja . FILTER(LANG(?ja) = "ja") }
   OPTIONAL { ?item wdt:P625 ?coord }
   OPTIONAL {

@@ -38,13 +38,13 @@ RaiseChat と同じ流れだが、このアプリには **「外のデータ（W
 
 - [requirements.md](requirements.md)、[ich-food-candidates.md](ich-food-candidates.md)（PR #1）
 
-## Phase 2: 開発プラン
+## Phase 2: 開発プラン（完了）
 
 - この文書を作り、レビューして決める
 
 **完了の目安**：Phase 3 以降の進め方と、各 Phase の完了の目安が決まっている。
 
-## Phase 3: 技術検証
+## Phase 3: 技術検証（完了）
 
 目的：わからないことを、本番のコードを書く前に小さく試して確かめる。作り捨てでよい。結果は `docs/prototype-results.md` に残す。
 
@@ -61,7 +61,7 @@ RaiseChat と同じ流れだが、このアプリには **「外のデータ（W
 
 **完了の目安**：世界遺産のデータファイルができ、地図にピンと国の色が出る試作が動く。わかったことが `docs/prototype-results.md` にある。
 
-## Phase 4: 画面のプロトタイプ
+## Phase 4: 画面のプロトタイプ（完了）
 
 目的：画面の形と操作の流れを先に確かめ、DB・API に必要なデータを洗い出す。
 
@@ -76,6 +76,8 @@ RaiseChat と同じ流れだが、このアプリには **「外のデータ（W
 **完了の目安**：8 画面を一通り操作でき、画面に必要なデータ項目が決まる。
 
 ## Phase 5: DB 設計・API 設計
+
+結果：[db-design.md](db-design.md)、[api-design.md](api-design.md)、[api/openapi.yaml](api/openapi.yaml)
 
 - **DB 設計**（`docs/db-design.md`）
   - ER 図（Mermaid）：ユーザー、旅団、団員、招待リンク、世界遺産、国、ごはん投稿、写真
