@@ -74,7 +74,7 @@ class SecurityConfig {
         return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
-    /** 認証の保存先。セッション（Spring Session JDBC）。ログイン API（Phase 7）が保存する */
+    /** 認証の保存先。セッション（Spring Session JDBC）。ログイン API が {@link SessionLogin} で保存する */
     @Bean
     SecurityContextRepository securityContextRepository() {
         return new DelegatingSecurityContextRepository(

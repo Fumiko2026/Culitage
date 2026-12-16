@@ -34,6 +34,11 @@ public class TestData {
         jdbc.sql("DELETE FROM spring_session").update(); // ログインのセッション（属性は連鎖で消える）
     }
 
+    /** 表の行数（{@code table} はテストのコードで決めた名前だけを渡す） */
+    public int count(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single();
+    }
+
     public UUID user(String loginId) {
         return user(loginId, "表示名-" + loginId);
     }

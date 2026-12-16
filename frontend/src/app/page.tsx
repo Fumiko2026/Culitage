@@ -1,22 +1,41 @@
-import { SiteName } from "@/components/SiteName";
+"use client";
 
-// Phase 6 の骨組みの仮のトップページ。Phase 7 で、ログインしていれば旅団一覧、していなければログインへ移す
-export default function Home() {
+import { RequireLogin } from "@/components/RequireLogin";
+import { Avatar, Card, LinkButton } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+
+// ホーム。旅団（Phase 7 の手順 2）を作ったら、ここは旅団一覧になる
+function Home() {
+  const { me } = useAuth();
+  if (!me) return null;
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-5xl" aria-hidden>
-        🍲🌏
+    <main className="flex min-h-dvh flex-col justify-center gap-6 p-6">
+      <div className="text-center">
+        <p className="text-5xl" aria-hidden>
+          🍲🌏
+        </p>
+        <h1 className="mt-3 text-2xl font-bold text-orange-800">世界遺産ごはん旅団</h1>
+      </div>
+      <Card className="flex items-center gap-3">
+        <Avatar user={me} size={48} />
+        <p className="text-stone-700">
+          ようこそ、<b>{me.displayName}</b> さん
+        </p>
+      </Card>
+      <p className="rounded-xl bg-orange-50 p-3 text-center text-sm text-orange-800">
+        旅団の機能は、ただいま準備中です
       </p>
-      <h1 className="text-2xl font-bold text-orange-800">世界遺産ごはん旅団</h1>
-      <p className="text-stone-600">
-        世界遺産の料理を仲間と作って、
-        <br />
-        旅団の世界地図を埋めよう
-      </p>
-      <p className="text-sm text-stone-500">
-        たとえば <SiteName site={{ id: 1110, nameJa: "マカオ歴史地区", nameEn: "Historic Centre of Macao" }} /> の料理から
-      </p>
-      <p className="rounded-full bg-orange-100 px-4 py-1 text-sm text-orange-800">ただいま準備中</p>
+      <LinkButton href="/profile" variant="secondary">
+        プロフィール
+      </LinkButton>
     </main>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <RequireLogin>
+      <Home />
+    </RequireLogin>
   );
 }

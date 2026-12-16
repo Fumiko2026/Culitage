@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,7 +16,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ja">
       <body className="min-h-dvh">
         {/* スマホの幅で使う前提（NFR-01）。広い画面では中央に寄せる */}
-        <div className="mx-auto min-h-dvh max-w-md bg-[#fffbf5] shadow-sm">{children}</div>
+        <div className="mx-auto min-h-dvh max-w-md bg-[#fffbf5] shadow-sm">
+          <AuthProvider>{children}</AuthProvider>
+        </div>
       </body>
     </html>
   );
