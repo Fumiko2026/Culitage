@@ -8,7 +8,9 @@ import com.culitage.brigade.BrigadeViews.BrigadeSummary;
 import com.culitage.brigade.BrigadeViews.Member;
 import java.util.List;
 import java.util.UUID;
+import com.culitage.brigade.BrigadeViews.Topic;
 import com.culitage.photo.PhotoService;
+import com.culitage.site.SiteService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +28,25 @@ class BrigadeService {
     private final BrigadeRepository brigades;
     private final BrigadeAccess access;
     private final PhotoService photos;
+    private final SiteService sites;
 
-    BrigadeService(BrigadeRepository brigades, BrigadeAccess access, PhotoService photos) {
+    BrigadeService(BrigadeRepository brigades, BrigadeAccess access, PhotoService photos, SiteService sites) {
         this.brigades = brigades;
         this.access = access;
         this.photos = photos;
+        this.sites = sites;
+    }
+
+    /**
+     * お題を決める・変える（FR-TEAM-06）。団員ならだれでも。決めた人と日時を記録する。
+     * 同じ遺産を選び直しても、決めた日時は新しくなる（そこからの投稿がお題クリアになる。FR-TEAM-07）
+     */
+    @Transactional
+    Topic setTopic(UUID brigadeId, UUID userId, Integer siteId) {
+        Role role = access.requireMember(brigadeId, userId);
+        new Validation().require(siteId != null && sites.exists(siteId), "siteId", "世界遺産をえらんでください").throwIfInvalid();
+        brigades.setTopic(brigadeId, siteId, userId);
+        return brigades.find(brigadeId, role).orElseThrow().topic();
     }
 
     List<BrigadeSummary> listFor(UUID userId) {
