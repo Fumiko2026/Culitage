@@ -15,21 +15,28 @@ import {
   useHeritage,
   type Category,
 } from "@/lib/heritage";
+import { useStamps } from "@/lib/stamps";
 
 const PAGE = 40;
 
-// 画面 4：世界遺産を探す（名前・国・地域・区分で検索と絞り込み。FR-SITE-01）。スタンプの有無の絞り込みは、手順 5 で足す
+// 画面 4：世界遺産を探す（名前・国・地域・区分・スタンプの有無で検索と絞り込み。FR-SITE-01）
 export default function SitesPage() {
   const { brigade } = useBrigade();
   const { heritage: h, error } = useHeritage();
   const [q, setQ] = useState("");
   const [region, setRegion] = useState("");
   const [category, setCategory] = useState<Category | "">("");
+  const [stamp, setStamp] = useState<"" | "yes" | "no">("");
+  const { stamps } = useStamps(brigade.id);
+  const stamped = useMemo(() => new Set(stamps?.stamps.map((s) => s.siteId) ?? []), [stamps]);
   const [limit, setLimit] = useState(PAGE);
   // 入力のたびに 1,273 件を絞り込むので、入力を優先し、絞り込みは少し遅れてよい
   const query = useDeferredValue(q);
 
-  const results = useMemo(() => (h ? filterSites(h, { query, region, category }) : []), [h, query, region, category]);
+  const results = useMemo(
+    () => (h ? filterSites(h, { query, region, category, stamp, stamped }) : []),
+    [h, query, region, category, stamp, stamped],
+  );
   const select = "rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm";
 
   return (
@@ -80,6 +87,19 @@ export default function SitesPage() {
               </option>
             ))}
           </select>
+          <select
+            className={select}
+            value={stamp}
+            onChange={(e) => {
+              setStamp(e.target.value as "" | "yes" | "no");
+              setLimit(PAGE);
+            }}
+            aria-label="スタンプ"
+          >
+            <option value="">スタンプ：すべて</option>
+            <option value="no">まだ</option>
+            <option value="yes">押した</option>
+          </select>
         </div>
 
         {error ? <ErrorText>{failure(error).error}</ErrorText> : null}
@@ -97,7 +117,7 @@ export default function SitesPage() {
                     className="flex items-center gap-3 px-3 py-2.5 hover:bg-amber-50"
                   >
                     <span className="text-xl" aria-hidden>
-                      {s.category === "natural" ? "🌿" : s.category === "mixed" ? "⛰️" : "🏛️"}
+                      {stamped.has(s.id) ? "🍽️" : s.category === "natural" ? "🌿" : s.category === "mixed" ? "⛰️" : "🏛️"}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold">

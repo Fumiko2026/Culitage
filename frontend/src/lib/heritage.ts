@@ -86,9 +86,16 @@ export function regionsOf(site: { countryCodes: string[] }, h: Heritage): Set<st
   return new Set(site.countryCodes.map((c) => h.countryByCode.get(c)?.continent ?? "Seven seas (open ocean)"));
 }
 
-export type SiteFilter = { query: string; region: string; category: Category | "" };
+export type SiteFilter = {
+  query: string;
+  region: string;
+  category: Category | "";
+  /** スタンプの有無（yes：押した、no：まだ）。stamped と一緒に使う */
+  stamp?: "" | "yes" | "no";
+  stamped?: Set<number>;
+};
 
-/** 検索と絞り込み（FR-SITE-01）。名前（日本語・英語）と国の名前で探す。大文字小文字は区別しない */
+/** 検索と絞り込み（FR-SITE-01）。名前（日本語・英語）と国の名前で探す。大文字小文字は区別しない。スタンプの有無でも絞り込める */
 export function filterSites(h: Heritage, f: SiteFilter): SiteSummary[] {
   const q = f.query.trim().toLowerCase();
   return h.sites.filter(
@@ -97,6 +104,7 @@ export function filterSites(h: Heritage, f: SiteFilter): SiteSummary[] {
         .toLowerCase()
         .includes(q)) &&
       (!f.region || regionsOf(s, h).has(f.region)) &&
-      (!f.category || s.category === f.category),
+      (!f.category || s.category === f.category) &&
+      (!f.stamp || (f.stamp === "yes") === (f.stamped?.has(s.id) ?? false)),
   );
 }

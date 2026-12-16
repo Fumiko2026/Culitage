@@ -42,6 +42,13 @@ describe("filterSites", () => {
     expect(ids({ category: "natural", query: "ecuador" })).toEqual([1]);
   });
 
+  it("スタンプの有無で絞り込める", () => {
+    const stamped = new Set([688, 1]);
+    expect(ids({ stamp: "yes", stamped })).toEqual([688, 1]);
+    expect(ids({ stamp: "no", stamped })).toEqual([1110, 155]);
+    expect(ids({ stamp: "yes", stamped, category: "natural" })).toEqual([1]);
+  });
+
   it("何も指定しなければ全部", () => {
     expect(ids({})).toHaveLength(4);
   });

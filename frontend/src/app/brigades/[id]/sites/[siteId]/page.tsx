@@ -4,17 +4,20 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SiteName } from "@/components/SiteName";
 import { Timeline } from "@/components/Timeline";
+import { WorldMap } from "@/components/WorldMap";
 import { Card, ErrorText, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { failure } from "@/lib/auth";
 import { useBrigade } from "@/lib/brigade-context";
 import { CATEGORY_LABEL, type SiteDetail } from "@/lib/heritage";
+import { useStamps } from "@/lib/stamps";
 
-// 画面 5：世界遺産の詳細（遺産の情報、公式・Wikipedia へのリンク、旅団の投稿。FR-SITE-02、04）。
-// 小さな地図（手順 5）、「お題にする」（手順 6）は、それぞれの手順で足す
+// 画面 5：世界遺産の詳細（遺産の情報、小さな地図、公式・Wikipedia へのリンク、旅団の投稿。FR-SITE-02、04）。
+// 「お題にする」は手順 6 で足す
 export default function SiteDetailPage() {
   const { siteId } = useParams<{ siteId: string }>();
   const { brigade, reload } = useBrigade();
+  const { stamps, reload: reloadStamps } = useStamps(brigade.id);
   const [site, setSite] = useState<SiteDetail | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
   const [error, setError] = useState("");
@@ -55,6 +58,8 @@ export default function SiteDetailPage() {
   }
 
   const isTopic = brigade.topic?.site.id === site.id;
+  const stamped = stamps?.stamps.some((s) => s.siteId === site.id) ?? false;
+  const name = site.nameJa ?? site.nameEn;
   const wikipedia = site.wikipediaJaUrl ?? site.wikipediaEnUrl;
   return (
     <>
@@ -66,6 +71,9 @@ export default function SiteDetailPage() {
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
                 {CATEGORY_LABEL[site.category]}
               </span>
+            )}
+            {stamped && (
+              <span className="rounded-full bg-orange-600 px-2 py-0.5 text-xs font-bold text-white">🍽️ スタンプ済み</span>
             )}
             {isTopic && (
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700">いまのお題</span>
@@ -97,6 +105,19 @@ export default function SiteDetailPage() {
           </div>
         </Card>
 
+        {site.latitude != null && site.longitude != null ? (
+          <WorldMap
+            label={`${name}の場所の地図`}
+            sites={[{ id: site.id, name, latitude: site.latitude, longitude: site.longitude }]}
+            colorCountries={site.countryCodes}
+            center={[site.latitude, site.longitude]}
+            zoom={4}
+            className="h-48"
+          />
+        ) : (
+          <p className="text-xs text-stone-500">この遺産は位置のデータがないため、地図にピンを立てられません。</p>
+        )}
+
         <LinkButton href={`/brigades/${brigade.id}/sites/${site.id}/new`}>📷 この遺産の料理を投稿</LinkButton>
 
         <section className="space-y-3">
@@ -104,7 +125,10 @@ export default function SiteDetailPage() {
           <Timeline
             brigadeId={brigade.id}
             siteId={site.id}
-            onChanged={() => void reload()}
+            onChanged={() => {
+              void reload();
+              void reloadStamps();
+            }}
             empty="まだ投稿がありません。この土地の料理を作ってスタンプを押しましょう！"
           />
         </section>

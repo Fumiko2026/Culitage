@@ -63,6 +63,11 @@ public class SiteService {
                 s.countryCodes().stream().map(countries::get).toList());
     }
 
+    /** 全世界遺産の数（「12 / 1,273 遺産」の分母） */
+    public int totalSites() {
+        return catalog().catalog().sites().size();
+    }
+
     /** 遺産があるか（投稿やお題で、遺産の番号を確かめるのに使う） */
     public boolean exists(int siteId) {
         return catalog().catalog().sites().stream().anyMatch(s -> s.id() == siteId);
