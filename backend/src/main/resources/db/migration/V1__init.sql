@@ -75,7 +75,7 @@ CREATE TABLE brigades (
     name          text        NOT NULL,
     -- お題（FR-TEAM-06）。1 つだけなので、旅団の行に持つ
     topic_site_id integer REFERENCES sites (id),
-    topic_set_by  uuid REFERENCES users (id) ON DELETE SET NULL,  -- 決めた人。抜けても名前は出す
+    topic_set_by  uuid,                                      -- 決めた人。抜けたら NULL（外部キーは団員の表を作った後で足す）
     topic_set_at  timestamptz,
     created_at    timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT brigades_name_length CHECK (char_length(btrim(name)) BETWEEN 1 AND 30),
@@ -96,6 +96,11 @@ CREATE TABLE brigade_members (
 CREATE UNIQUE INDEX brigade_members_one_leader ON brigade_members (brigade_id) WHERE role = 'leader';
 -- 自分が所属する旅団の一覧
 CREATE INDEX brigade_members_user_idx ON brigade_members (user_id);
+
+-- お題を決めた人は、その旅団の団員。抜けた・キックされたら、決めた人だけを空にする（お題は残す。2026-12-16 決定）
+ALTER TABLE brigades
+    ADD CONSTRAINT brigades_topic_set_by_fk FOREIGN KEY (id, topic_set_by)
+        REFERENCES brigade_members (brigade_id, user_id) ON DELETE SET NULL (topic_set_by);
 
 -- 招待リンク（FR-TEAM-02）。発行から 7 日間有効、回数の上限なし。状態は日時から求める
 CREATE TABLE invites (

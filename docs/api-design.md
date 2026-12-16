@@ -277,7 +277,7 @@ MVP の機能要件が、すべてどれかの API で満たせることを確�
 | FR-TEAM-03 | `GET /invites/{inviteId}`、`POST /invites/{inviteId}/accept` |
 | FR-TEAM-04 | `GET /brigades/{id}/members` |
 | FR-TEAM-05 | `DELETE /brigades/{id}/members/{userId}`、`POST /brigades/{id}/leave` |
-| FR-TEAM-06 | `PUT /brigades/{id}/topic`、`GET /brigades/{id}`（決めた人の名前） |
+| FR-TEAM-06 | `PUT /brigades/{id}/topic`、`GET /brigades/{id}`（決めた人の名前。抜けた人なら出さない） |
 | FR-TEAM-07 | `GET /brigades/{id}`（`topic.clearedBy`）、`POST /brigades/{id}/posts`（`topicCleared`） |
 | FR-SITE-01 | `GET /sites`（絞り込みは画面） |
 | FR-SITE-02 | `GET /sites/{siteId}` |
@@ -293,8 +293,8 @@ MVP の機能要件が、すべてどれかの API で満たせることを確�
 | FR-MAP-03 | `GET /brigades/{id}/posts?siteId=…`（ピンから遺産の投稿へ） |
 | FR-MAP-05 | スタンプは投稿から計算する（[db-design.md](db-design.md) の 3.4 節） |
 
-## 7. 決めてほしいこと
+## 7. 決めたこと（2026-12-16）
 
 [db-design.md](db-design.md) の 6 章（招待リンク、お題）に加えて、次の 1 つ。
 
-3. **投稿の遺産は、あとから変えられない**（案）。違う遺産を選んでしまったら、投稿を消して作り直す。変えられるようにすると、スタンプとお題クリアが、編集のたびに変わってわかりにくくなるため
+3. **投稿の遺産は、あとから変えられない**。違う遺産を選んでしまったら、投稿を消して作り直す。変えられるようにすると、スタンプとお題クリアが、編集のたびに変わってわかりにくくなるため

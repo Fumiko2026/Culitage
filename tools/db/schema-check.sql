@@ -82,6 +82,10 @@ SELECT pg_temp.expect_violation(
                repeat('あ', 61))$q$,
     'posts_dish_name_length');
 
+SELECT pg_temp.expect_violation(
+    $q$UPDATE brigades SET topic_site_id = 1110, topic_set_at = now(),
+                          topic_set_by = '00000000-0000-7000-8000-000000000009'$q$,
+    'brigades_topic_set_by_fk');                                       -- 団員でない人はお題を決められない
 -- 団員でない人は投稿できない（旅団と投稿した人の組が、団員の表にない）
 INSERT INTO users (id, login_id, password_hash, display_name)
     VALUES ('00000000-0000-7000-8000-000000000009', 'outsider', 'x', 'そと');
@@ -180,13 +184,14 @@ BEGIN
     ASSERT (SELECT count(*) FROM users WHERE login_id = 'yuto') = 1, 'ユーザーとしては残る';
 END $$;
 
--- お題を決めた kenta が抜けても、お題と決めた人は残る
+-- お題を決めた kenta が抜けると、お題は残り、決めた人だけが空になる
 DELETE FROM brigade_members
  WHERE brigade_id = '00000000-0000-7000-8000-0000000000b1' AND user_id = '00000000-0000-7000-8000-000000000002';
 DO $$
 BEGIN
-    ASSERT (SELECT topic_set_by FROM brigades WHERE id = '00000000-0000-7000-8000-0000000000b1')
-           = '00000000-0000-7000-8000-000000000002', 'お題を決めた人は残る';
+    ASSERT (SELECT topic_site_id FROM brigades WHERE id = '00000000-0000-7000-8000-0000000000b1') = 1110, 'お題は残る';
+    ASSERT (SELECT topic_set_by FROM brigades WHERE id = '00000000-0000-7000-8000-0000000000b1') IS NULL,
+        '決めた人は空になる';
     ASSERT (SELECT count(*) FROM invites) = 0, 'kenta の招待リンクも消えた';
 END $$;
 

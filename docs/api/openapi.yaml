@@ -981,7 +981,7 @@ components:
         site:
           $ref: '#/components/schemas/SiteRef'
         setBy:
-          description: 決めた人（旅団を抜けていても出す）
+          description: 決めた人。旅団を抜けた・キックされたら null（お題は残る）
           oneOf:
             - $ref: '#/components/schemas/UserSummary'
             - type: 'null'
