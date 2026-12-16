@@ -1,0 +1,75 @@
+name: CI Frontend
+
+# frontend/、OpenAPI の定義（docs/api/）に変更があるときだけ、lint・テスト・ビルド、OpenAPI の検証、E2E のサンプル、
+# Docker イメージのビルド確認を行う
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "docs/api/**"
+      - "redocly.yaml"
+      - ".nvmrc"
+      - ".github/workflows/ci-frontend.yml"
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: OpenAPI lint
+        run: npm run lint:api
+
+      # 生成した型が、OpenAPI の定義と一致していること（定義を変えたら npm run gen:api して、一緒にコミットする）
+      - name: API types are up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # E2E の土台の確認（トップページ）。本物のバックエンドを使うシナリオは Phase 8 で足す
+      - name: E2E
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Upload E2E report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+      - name: Docker image build
+        run: docker build -t culitage-frontend:ci .

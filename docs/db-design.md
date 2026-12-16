@@ -6,7 +6,7 @@
 |---|---|
 | 表の作成（Flyway のマイグレーション） | `backend/src/main/resources/db/migration/V1__init.sql` |
 | 世界遺産と国のデータ（Flyway のマイグレーション） | `backend/src/main/resources/db/migration/V2__heritage_data.sql`（`tools/heritage/make_migration.py` で作る。手で書き換えない） |
-| スキーマの確認 | `tools/db/schema-check.sql`（5 章。Phase 6 で Java のテストに移す） |
+| スキーマの確認 | `backend/src/test/java/com/culitage/db/SchemaTest.java`（5 章。Phase 5 では SQL で確かめ、Phase 6 で Java のテストに移した） |
 
 > マイグレーション：表の作成や変更を、番号付きの SQL ファイルとして順に残すしくみ。Flyway（Spring Boot でよく使う道具）が、まだ流していないファイルだけを順に流す。一度流したファイルは書き換えず、変更は新しい番号のファイルで足す。
 
@@ -204,7 +204,7 @@ SELECT count(DISTINCT sc.country_code)
 
 ## 5. 確認の結果（2026-12-16）
 
-Docker の PostgreSQL 18 で、V1、V2 を空の DB に流し、`tools/db/schema-check.sql` を動かした。**すべて通った**。
+Docker の PostgreSQL 18 で、V1、V2 を空の DB に流し、確認の SQL を動かした。**すべて通った**。Phase 6 で、同じ確認を `SchemaTest`（Testcontainers）に移し、CI で毎回動くようにした。
 
 | 確かめたこと | 結果 |
 |---|---|
@@ -226,15 +226,7 @@ Docker の PostgreSQL 18 で、V1、V2 を空の DB に流し、`tools/db/schema
 
 想定（仲間内の数十人。NFR-04）よりずっと多くても速いので、**スタンプは表を作らず、毎回計算する**。
 
-動かし方（Docker が必要）：
-
-```bash
-docker run -d --name culitage-db-check -e POSTGRES_PASSWORD=check -e POSTGRES_DB=culitage postgres:18
-for f in backend/src/main/resources/db/migration/V*.sql tools/db/schema-check.sql; do
-  docker exec -i culitage-db-check psql -q -v ON_ERROR_STOP=1 -U postgres -d culitage < "$f" || break
-done
-docker rm -f culitage-db-check
-```
+動かし方（Docker が必要）：`cd backend && ./gradlew test --tests '*SchemaTest'`
 
 ## 6. 決めたこと（2026-12-16）
 
