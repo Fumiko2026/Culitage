@@ -38,7 +38,7 @@ def collect(bindings):
         get = lambda k: row[k]["value"] if k in row else None
         qid = get("item").rsplit("/", 1)[1]
         it = items.setdefault(qid, {
-            "qid": qid, "id": int(get("id")), "en": get("en"), "ja": get("ja"),
+            "qid": qid, "id": int(get("id")), "en": get("en") or get("mul"), "ja": get("ja"),
             "coords": set(), "countries": {}, "years": set(), "crit": set(),
             "p31": get("p31whs") == "true", "p1435": get("p1435whs") == "true",
             "ended": get("ended") == "true", "sitelinks": int(get("sitelinks") or 0),

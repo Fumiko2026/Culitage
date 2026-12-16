@@ -6,7 +6,9 @@
 
 - [要件定義](docs/requirements.md)
 - [開発プラン](docs/development-plan.md)
-- [技術検証の結果](docs/prototype-results.md)
+- [技術検証と画面のプロトタイプの結果](docs/prototype-results.md)
+- [DB 設計](docs/db-design.md)
+- [API 設計](docs/api-design.md)（[OpenAPI](docs/api/openapi.yaml)）
 - [無形文化遺産の食シリーズ 候補一覧](docs/ich-food-candidates.md)
 
 ## 技術スタック（予定）
