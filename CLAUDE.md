@@ -8,9 +8,11 @@ Culitage（世界遺産ごはん旅団）は、世界遺産の料理を仲間と
 - `prototype/`：Phase 3 の技術検証（作り捨て）。Wikidata の取り出し（`wikidata/`）、世界遺産の JSON（`data/`）、地図の試作（`map/`）。結果は `docs/prototype-results.md`
 - `prototype/screens/`：Phase 4 の画面のプロトタイプ（Next.js。データはブラウザの localStorage。作り捨て）
 - `backend/src/main/resources/db/migration/`：DB のマイグレーション（Flyway）。`V2__heritage_data.sql` は `tools/heritage/make_migration.py` で作る（手で書き換えない）。一度 main に入ったマイグレーションは書き換えず、新しい番号のファイルで足す
-- `tools/`：データを作る・確かめるスクリプト（`heritage/`：世界遺産のマイグレーションを作る、`db/`：スキーマの確認）
+- `tools/heritage/`：世界遺産のマイグレーションを作るスクリプト
 - `docs/api/openapi.yaml`：API の定義。`docs/api-design.md` と食い違ったら、先に `api-design.md` を直す
-- 本番のコードはまだない（Phase 6 で `backend/` の残りと `frontend/` を足す予定）
+- `backend/`：Spring Boot（Java 21、Gradle）。パッケージは `com.culitage`
+- `frontend/`：Next.js（TypeScript、Tailwind CSS）。Next.js は新しい版なので、書く前に `frontend/AGENTS.md` のとおり `node_modules/next/dist/docs/` を読む
+- テストの書き方は `docs/testing.md`。API を作るときは、許される場合と拒否される場合（401・403・404）の両方をテストする
 
 ## ブランチ運用
 

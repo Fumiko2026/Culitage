@@ -9,11 +9,30 @@
 - [技術検証と画面のプロトタイプの結果](docs/prototype-results.md)
 - [DB 設計](docs/db-design.md)
 - [API 設計](docs/api-design.md)（[OpenAPI](docs/api/openapi.yaml)）
+- [テストの方針](docs/testing.md)
 - [無形文化遺産の食シリーズ 候補一覧](docs/ich-food-candidates.md)
 
-## 技術スタック（予定）
+## 技術スタック
 
 Next.js（TypeScript）／Spring Boot（Java 21）／PostgreSQL／Amazon S3／AWS
+
+## 手元で動かす
+
+Docker、Java 21、Node.js（`.nvmrc` の版）が必要。
+
+```bash
+docker compose --profile app up --build
+```
+
+http://localhost:3000 を開く。DB とストレージだけをコンテナで動かし、バックエンドとフロントを手元で動かすこともできる：
+
+```bash
+docker compose up -d
+cd backend && ./gradlew bootRun
+cd frontend && npm install && npm run dev
+```
+
+テスト：`cd backend && ./gradlew test`、`cd frontend && npm test`（詳しくは [テストの方針](docs/testing.md)）
 
 ## 進め方
 

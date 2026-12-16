@@ -1,0 +1,11 @@
+# OpenAPI 定義（docs/api/openapi.yaml）の検証の設定。frontend で `npm run lint:api` として実行する
+extends:
+  - recommended
+
+rules:
+  # 内部向けの API で、公開のライセンス・連絡先は要らない
+  info-license: off
+  # 認証が要らない API（/csrf など）は、個別に `security: []` を指定している
+  security-defined: error
+  # 一覧系で 4xx のレスポンスを全部の操作に書くと冗長になるので、必須にしない
+  operation-4xx-response: off

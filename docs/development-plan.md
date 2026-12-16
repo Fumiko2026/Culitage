@@ -75,7 +75,7 @@ RaiseChat と同じ流れだが、このアプリには **「外のデータ（W
 
 **完了の目安**：8 画面を一通り操作でき、画面に必要なデータ項目が決まる。
 
-## Phase 5: DB 設計・API 設計
+## Phase 5: DB 設計・API 設計（完了）
 
 結果：[db-design.md](db-design.md)、[api-design.md](api-design.md)、[api/openapi.yaml](api/openapi.yaml)
 
@@ -93,6 +93,8 @@ RaiseChat と同じ流れだが、このアプリには **「外のデータ（W
 **完了の目安**：マイグレーションで全テーブルができ、MVP の機能要件（FR-*）すべてに対応する API が OpenAPI にある。
 
 ## Phase 6: コードの骨組み・テスト環境・CI
+
+結果：[testing.md](testing.md)、README の「手元で動かす」
 
 RaiseChat の構成をもとに作る。
 
