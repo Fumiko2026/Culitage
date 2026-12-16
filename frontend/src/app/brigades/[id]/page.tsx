@@ -1,14 +1,34 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { SiteName } from "@/components/SiteName";
 import { Timeline } from "@/components/Timeline";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
+import { WorldMap } from "@/components/WorldMap";
 import { useBrigade } from "@/lib/brigade-context";
+import { useHeritage } from "@/lib/heritage";
+import { useStamps } from "@/lib/stamps";
 
-// 画面 3：旅団ホーム（お題、タイムライン。FR-POST-04）。お題を決める（手順 6）、世界地図とスタンプ（手順 5）は、それぞれの手順で足す
+// 画面 3：旅団ホーム（お題、世界地図とスタンプ、タイムライン。FR-MAP、FR-POST-04）。お題を決めるのは手順 6 で足す
 export default function BrigadeHome() {
   const { brigade, reload } = useBrigade();
+  const { heritage: h } = useHeritage();
+  const { stamps, reload: reloadStamps } = useStamps(brigade.id);
+  const router = useRouter();
   const topic = brigade.topic;
+
+  // 地図のピン：スタンプのある遺産（FR-MAP-02）
+  const pins = useMemo(
+    () =>
+      h && stamps
+        ? stamps.stamps.flatMap((st) => {
+            const s = h.siteById.get(st.siteId);
+            return s ? [{ id: s.id, name: s.nameJa ?? s.nameEn, latitude: s.latitude, longitude: s.longitude }] : [];
+          })
+        : [],
+    [h, stamps],
+  );
   return (
     <>
       <PageHeader title={`🚩 ${brigade.name}`} back="/brigades" />
@@ -37,19 +57,36 @@ export default function BrigadeHome() {
           )}
         </Card>
 
-        <Card className="space-y-1 text-center">
-          <p className="text-4xl" aria-hidden>
-            🗺️
+        <section className="space-y-2">
+          <div className="flex items-end justify-between gap-2">
+            <h2 className="font-bold">🗺️ 旅団の世界地図</h2>
+            {stamps && (
+              <p className="text-right text-sm text-stone-600">
+                スタンプ <b className="text-xl text-orange-700">{stamps.stampCount}</b> / {stamps.totalSites.toLocaleString()}・
+                <b className="text-xl text-orange-700">{stamps.countryCount}</b> か国
+              </p>
+            )}
+          </div>
+          <WorldMap
+            label={`旅団の世界地図。スタンプ ${stamps?.stampCount ?? 0} 個、${stamps?.countryCount ?? 0} か国`}
+            sites={pins}
+            colorCountries={stamps?.countryCodes ?? []}
+            fitToSites
+            onSiteClick={(siteId) => router.push(`/brigades/${brigade.id}/sites/${siteId}`)}
+          />
+          <p className="text-xs text-stone-500">
+            ピンを押すと、その遺産の投稿が見られます。団員 {brigade.memberCount} 人
           </p>
-          <p className="text-sm text-stone-600">団員 {brigade.memberCount} 人</p>
-          <p className="text-xs text-stone-500">世界地図は、ただいま準備中です</p>
-        </Card>
+        </section>
 
         <section className="space-y-3">
           <h2 className="font-bold">🍽️ タイムライン</h2>
           <Timeline
             brigadeId={brigade.id}
-            onChanged={() => void reload()}
+            onChanged={() => {
+              void reload();
+              void reloadStamps();
+            }}
             empty={
               <>
                 まだ投稿がありません。「🔍 遺産を探す」から世界遺産をえらんで、その土地の料理を作ってみましょう！
