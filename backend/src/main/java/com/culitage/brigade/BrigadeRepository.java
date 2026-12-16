@@ -6,6 +6,7 @@ import com.culitage.brigade.BrigadeViews.Member;
 import com.culitage.brigade.BrigadeViews.PostRef;
 import com.culitage.brigade.BrigadeViews.SiteRef;
 import com.culitage.brigade.BrigadeViews.Topic;
+import com.culitage.photo.PhotoUrls;
 import com.culitage.user.UserSummary;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,9 +21,11 @@ import org.springframework.stereotype.Repository;
 class BrigadeRepository {
 
     private final JdbcClient jdbc;
+    private final PhotoUrls urls;
 
-    BrigadeRepository(JdbcClient jdbc) {
+    BrigadeRepository(JdbcClient jdbc, PhotoUrls urls) {
         this.jdbc = jdbc;
+        this.urls = urls;
     }
 
     private static SiteRef site(ResultSet rs, String prefix) throws SQLException {
@@ -63,16 +66,17 @@ class BrigadeRepository {
                 SELECT b.id, b.name, b.created_at, b.topic_set_at,
                        (SELECT count(*) FROM brigade_members x WHERE x.brigade_id = b.id) AS member_count,
                        s.id AS topic_id, s.name_ja AS topic_name_ja, s.name_en AS topic_name_en,
-                       u.id AS setter_id, u.display_name AS setter_name
+                       %s
                   FROM brigades b
                   LEFT JOIN sites s ON s.id = b.topic_site_id
                   LEFT JOIN users u ON u.id = b.topic_set_by
-                 WHERE b.id = ?""")
+                  %s
+                 WHERE b.id = ?""".formatted(PhotoUrls.userColumns("u", "ap", "setter"), PhotoUrls.avatarJoin("u", "ap")))
                 .param(brigadeId)
                 .query((rs, row) -> {
                     SiteRef topicSite = site(rs, "topic");
                     Topic topic = topicSite == null ? null : new Topic(topicSite,
-                            UserSummary.of(rs.getObject("setter_id", UUID.class), rs.getString("setter_name")),
+                            urls.user(rs, "setter"),
                             rs.getObject("topic_set_at", OffsetDateTime.class), null);
                     return new Brigade(rs.getObject("id", UUID.class), rs.getString("name"), myRole,
                             rs.getInt("member_count"), rs.getObject("created_at", OffsetDateTime.class), topic);
@@ -84,16 +88,17 @@ class BrigadeRepository {
     /** お題クリア：お題を決めた後の、お題の遺産への最初の投稿（docs/db-design.md の 3.3 節） */
     private Brigade withClear(Brigade b) {
         PostRef cleared = jdbc.sql("""
-                SELECT p.id, p.dish_name, p.created_at, u.id AS author_id, u.display_name AS author_name
+                SELECT p.id, p.dish_name, p.created_at, %s
                   FROM brigades b
                   JOIN posts p ON p.brigade_id = b.id AND p.site_id = b.topic_site_id AND p.created_at >= b.topic_set_at
                   JOIN users u ON u.id = p.author_id
+                  %s
                  WHERE b.id = ?
                  ORDER BY p.created_at, p.id
-                 LIMIT 1""")
+                 LIMIT 1""".formatted(PhotoUrls.userColumns("u", "ap", "author"), PhotoUrls.avatarJoin("u", "ap")))
                 .param(b.id())
                 .query((rs, row) -> new PostRef(rs.getObject("id", UUID.class), rs.getString("dish_name"),
-                        UserSummary.of(rs.getObject("author_id", UUID.class), rs.getString("author_name")),
+                        urls.user(rs, "author"),
                         rs.getObject("created_at", OffsetDateTime.class)))
                 .optional().orElse(null);
         Topic t = b.topic();
@@ -113,12 +118,14 @@ class BrigadeRepository {
     /** 団員の一覧（団長が先、ほかは参加した順） */
     List<Member> members(UUID brigadeId) {
         return jdbc.sql("""
-                SELECT u.id, u.display_name, m.role, m.joined_at
+                SELECT %s, m.role, m.joined_at
                   FROM brigade_members m JOIN users u ON u.id = m.user_id
+                  %s
                  WHERE m.brigade_id = ?
-                 ORDER BY m.role = 'leader' DESC, m.joined_at, u.id""")
+                 ORDER BY m.role = 'leader' DESC, m.joined_at, u.id""".formatted(
+                        PhotoUrls.userColumns("u", "ap", "member"), PhotoUrls.avatarJoin("u", "ap")))
                 .param(brigadeId)
-                .query((rs, row) -> new Member(UserSummary.of(rs.getObject("id", UUID.class), rs.getString("display_name")),
+                .query((rs, row) -> new Member(urls.user(rs, "member"),
                         Role.of(rs.getString("role")), rs.getObject("joined_at", OffsetDateTime.class)))
                 .list();
     }

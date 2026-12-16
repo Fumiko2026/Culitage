@@ -6,6 +6,7 @@ import com.culitage.brigade.BrigadeAccess;
 import com.culitage.brigade.BrigadeViews.BrigadeSummary;
 import com.culitage.brigade.BrigadeViews.SiteRef;
 import com.culitage.brigade.Role;
+import com.culitage.photo.PhotoUrls;
 import com.culitage.user.UserSummary;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -36,16 +37,19 @@ class InviteService {
 
     private final JdbcClient jdbc;
     private final BrigadeAccess access;
+    private final PhotoUrls urls;
 
-    InviteService(JdbcClient jdbc, BrigadeAccess access) {
+    InviteService(JdbcClient jdbc, BrigadeAccess access, PhotoUrls urls) {
         this.jdbc = jdbc;
         this.access = access;
+        this.urls = urls;
     }
 
     private static final String SELECT = """
-            SELECT i.id, i.created_at, i.expires_at, u.id AS creator_id, u.display_name AS creator_name
+            SELECT i.id, i.created_at, i.expires_at, %s
               FROM invites i JOIN users u ON u.id = i.created_by
-            """;
+              %s
+            """.formatted(PhotoUrls.userColumns("u", "ap", "creator"), PhotoUrls.avatarJoin("u", "ap"));
 
     /** 有効な招待リンク（新しい順）。期限切れと無効にしたものは含めない */
     List<Invite> listActive(UUID brigadeId, UUID userId) {
@@ -54,10 +58,10 @@ class InviteService {
                         + "ORDER BY i.created_at DESC, i.id")
                 .param(brigadeId)
                 .query((rs, row) -> {
-                    UUID creator = rs.getObject("creator_id", UUID.class);
-                    return new Invite(rs.getObject("id", UUID.class), UserSummary.of(creator, rs.getString("creator_name")),
+                    UserSummary creator = urls.user(rs, "creator");
+                    return new Invite(rs.getObject("id", UUID.class), creator,
                             rs.getObject("created_at", OffsetDateTime.class), rs.getObject("expires_at", OffsetDateTime.class),
-                            role == Role.LEADER || creator.equals(userId));
+                            role == Role.LEADER || creator.id().equals(userId));
                 })
                 .list();
     }
@@ -69,7 +73,7 @@ class InviteService {
                         + "RETURNING id")
                 .params(brigadeId, userId, VALID_FOR.toDays() + " days").query(UUID.class).single();
         return jdbc.sql(SELECT + " WHERE i.id = ?").param(id)
-                .query((rs, row) -> new Invite(id, UserSummary.of(userId, rs.getString("creator_name")),
+                .query((rs, row) -> new Invite(id, urls.user(rs, "creator"),
                         rs.getObject("created_at", OffsetDateTime.class), rs.getObject("expires_at", OffsetDateTime.class), true))
                 .single();
     }

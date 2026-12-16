@@ -3,17 +3,18 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SiteName } from "@/components/SiteName";
-import { Card, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { Timeline } from "@/components/Timeline";
+import { Card, ErrorText, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { failure } from "@/lib/auth";
 import { useBrigade } from "@/lib/brigade-context";
 import { CATEGORY_LABEL, type SiteDetail } from "@/lib/heritage";
 
-// 画面 5：世界遺産の詳細（遺産の情報、公式・Wikipedia へのリンク。FR-SITE-02）。
-// 小さな地図（手順 5）、「この遺産の料理を投稿」と旅団の投稿（手順 4）、「お題にする」（手順 6）は、それぞれの手順で足す
+// 画面 5：世界遺産の詳細（遺産の情報、公式・Wikipedia へのリンク、旅団の投稿。FR-SITE-02、04）。
+// 小さな地図（手順 5）、「お題にする」（手順 6）は、それぞれの手順で足す
 export default function SiteDetailPage() {
   const { siteId } = useParams<{ siteId: string }>();
-  const { brigade } = useBrigade();
+  const { brigade, reload } = useBrigade();
   const [site, setSite] = useState<SiteDetail | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
   const [error, setError] = useState("");
@@ -96,9 +97,17 @@ export default function SiteDetailPage() {
           </div>
         </Card>
 
-        <Card className="text-center text-sm text-stone-600">
-          この遺産の料理の投稿と、地図は、もうすぐ使えるようになります 🍳
-        </Card>
+        <LinkButton href={`/brigades/${brigade.id}/sites/${site.id}/new`}>📷 この遺産の料理を投稿</LinkButton>
+
+        <section className="space-y-3">
+          <h3 className="font-bold">🍽️ 旅団の投稿</h3>
+          <Timeline
+            brigadeId={brigade.id}
+            siteId={site.id}
+            onChanged={() => void reload()}
+            empty="まだ投稿がありません。この土地の料理を作ってスタンプを押しましょう！"
+          />
+        </section>
 
         <p className="text-center text-[10px] text-stone-400">遺産のデータ：Wikidata（CC0）</p>
       </main>

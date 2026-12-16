@@ -8,13 +8,15 @@ import com.culitage.brigade.BrigadeViews.BrigadeSummary;
 import com.culitage.brigade.BrigadeViews.Member;
 import java.util.List;
 import java.util.UUID;
+import com.culitage.photo.PhotoService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 旅団と団員（FR-TEAM-01、04、05、要件定義書 3 章の権限表）。権限の表は docs/api-design.md の 3 章。
  *
- * <p>写真のファイル（S3）を消すのは、写真のアップロード（Phase 7 の手順 4）で足す。いまは写真を作れないので、消すものはない。
+ * <p>旅団の削除・キック・抜けるで消える投稿の写真は、行が連鎖で消える前に S3 のキーを集め、コミットの後でファイルを消す
+ * （docs/api-design.md の 4.3 節）。
  */
 @Service
 class BrigadeService {
@@ -23,10 +25,12 @@ class BrigadeService {
 
     private final BrigadeRepository brigades;
     private final BrigadeAccess access;
+    private final PhotoService photos;
 
-    BrigadeService(BrigadeRepository brigades, BrigadeAccess access) {
+    BrigadeService(BrigadeRepository brigades, BrigadeAccess access, PhotoService photos) {
         this.brigades = brigades;
         this.access = access;
+        this.photos = photos;
     }
 
     List<BrigadeSummary> listFor(UUID userId) {
@@ -59,6 +63,7 @@ class BrigadeService {
     @Transactional
     void delete(UUID brigadeId, UUID userId) {
         access.requireLeader(brigadeId, userId);
+        photos.deleteFilesAfterCommit(photos.postPhotoKeys(brigadeId, null));
         brigades.delete(brigadeId);
     }
 
@@ -75,6 +80,7 @@ class BrigadeService {
             throw new ApiException(ErrorCode.CONFLICT, "団長は自分をキックできません。旅団を削除してください");
         }
         brigades.roleOf(brigadeId, targetId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, null));
+        photos.deleteFilesAfterCommit(photos.postPhotoKeys(brigadeId, targetId));
         brigades.removeMember(brigadeId, targetId);
     }
 
@@ -84,6 +90,7 @@ class BrigadeService {
         if (access.requireMember(brigadeId, userId) == Role.LEADER) {
             throw new ApiException(ErrorCode.CONFLICT, "団長は旅団から抜けられません。旅団を削除してください");
         }
+        photos.deleteFilesAfterCommit(photos.postPhotoKeys(brigadeId, userId));
         brigades.removeMember(brigadeId, userId);
     }
 }

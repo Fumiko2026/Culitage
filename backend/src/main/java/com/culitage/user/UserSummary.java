@@ -4,11 +4,7 @@ import java.util.UUID;
 
 /**
  * ほかの人に見せるユーザーの情報（OpenAPI の {@code UserSummary}）。ユーザー ID（ログインに使う ID）は含めない。
- * {@code avatarUrl} は、写真のアップロード（Phase 7 の手順 4）までは、いつも null。
+ * {@code avatarUrl} は、アバター画像の署名付き URL（期限 15 分）。作るのは {@code PhotoUrls.user}。
  */
 public record UserSummary(UUID id, String displayName, String avatarUrl) {
-
-    public static UserSummary of(UUID id, String displayName) {
-        return id == null ? null : new UserSummary(id, displayName, null);
-    }
 }
