@@ -31,7 +31,7 @@ function Profile({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHeader title="プロフィール" back="/" />
+      <PageHeader title="プロフィール" back="/brigades" />
       <main className="space-y-4 p-4">
         <Card>
           <form className="space-y-4" onSubmit={save}>
