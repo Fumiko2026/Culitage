@@ -1,6 +1,7 @@
 # ローカル開発用の環境。
 #   docker compose up -d                      PostgreSQL と S3 互換ストレージ（RustFS）を起動
 #   docker compose --profile app up --build   上記に加えて backend と frontend もコンテナで起動（http://localhost:3000）
+#   docker compose --profile e2e up --build   E2E 用（backend だけ。frontend は Playwright がビルド済みのものを 3100 で起動する）
 # 値は .env で上書きできる（.env.example を参照）。未設定でも開発用の既定値で動く。
 
 services:
@@ -62,7 +63,7 @@ services:
     restart: "no"
 
   backend:
-    profiles: ["app"]
+    profiles: ["app", "e2e"]
     build: ./backend
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-culitage}

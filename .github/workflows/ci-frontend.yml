@@ -1,7 +1,7 @@
 name: CI Frontend
 
-# frontend/、OpenAPI の定義（docs/api/）に変更があるときだけ、lint・テスト・ビルド、OpenAPI の検証、E2E のサンプル、
-# Docker イメージのビルド確認を行う
+# frontend/、OpenAPI の定義（docs/api/）に変更があるときだけ、lint・テスト・ビルド、OpenAPI の検証、
+# Docker イメージのビルド確認を行う。E2E は、バックエンドも使うので ci-e2e.yml で行う
 on:
   pull_request:
     paths:
@@ -54,22 +54,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      # E2E の土台の確認（トップページ）。本物のバックエンドを使うシナリオは Phase 8 で足す
-      - name: E2E
-        run: |
-          npx playwright install --with-deps chromium
-          npm run e2e
-
-      - name: Upload E2E report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-report
-          path: |
-            frontend/playwright-report/
-            frontend/test-results/
-          retention-days: 7
 
       - name: Docker image build
         run: docker build -t culitage-frontend:ci .
