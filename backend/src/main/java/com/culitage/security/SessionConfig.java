@@ -14,12 +14,17 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
 class SessionConfig {
 
     @Bean
-    CookieSerializer cookieSerializer() {
+    CookieSerializer cookieSerializer(
+            @org.springframework.beans.factory.annotation.Value("${app.secure-cookies:false}") boolean secureCookies) {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
         serializer.setCookieName("SESSION");
         serializer.setCookiePath("/");
         serializer.setUseHttpOnlyCookie(true);
         serializer.setSameSite("Lax");
+        if (secureCookies) {
+            // 本番は CloudFront（HTTPS）から HTTP で届くので、Secure を自動で判定できない。設定で必ず付ける（docs/deploy-aws.md）
+            serializer.setUseSecureCookie(true);
+        }
         return serializer;
     }
 }
