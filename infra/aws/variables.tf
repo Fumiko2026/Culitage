@@ -21,10 +21,13 @@ variable "monthly_budget_usd" {
   default     = 10
 }
 
-variable "github_repository" {
-  description = "デプロイする GitHub のリポジトリ（OIDC で信頼する相手）"
+variable "github_oidc_subject_prefix" {
+  description = <<-EOT
+    GitHub の OIDC の sub の頭（信頼するリポジトリ）。このリポジトリは、変わらない番号つきの形（immutable subject）を使う。
+    確かめ方：gh api repos/Fumiko2026/Culitage/actions/oidc/customization/sub の sub_claim_prefix
+  EOT
   type        = string
-  default     = "Fumiko2026/Culitage"
+  default     = "repo:Fumiko2026@347775838/Culitage@1497723288"
 }
 
 variable "create_github_oidc_provider" {
