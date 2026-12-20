@@ -27,7 +27,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     // 写真の保存（S3。ローカルは S3 互換の RustFS）。Phase 7 の手順 4 で足した
-    implementation(platform("software.amazon.awssdk:bom:2.61.1"))
+    implementation(platform("software.amazon.awssdk:bom:2.61.2"))
     implementation("software.amazon.awssdk:s3")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
