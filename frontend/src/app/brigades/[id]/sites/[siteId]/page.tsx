@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CookHint } from "@/components/CookHint";
 import { SiteName } from "@/components/SiteName";
 import { Timeline } from "@/components/Timeline";
 import { WorldMap } from "@/components/WorldMap";
@@ -107,6 +108,8 @@ export default function SiteDetailPage() {
           </div>
         </Card>
 
+        <CookHint countries={site.countries} />
+
         {site.latitude != null && site.longitude != null ? (
           <WorldMap
             label={`${name}の場所の地図`}
@@ -155,7 +158,7 @@ export default function SiteDetailPage() {
               void reload();
               void reloadStamps();
             }}
-            empty="まだ投稿がありません。この土地の料理を作ってスタンプを押しましょう！"
+            empty="まだ投稿がありません。この遺産がある国の料理を作って、スタンプを押しましょう！"
           />
         </section>
 
