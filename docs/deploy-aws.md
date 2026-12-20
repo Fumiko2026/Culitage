@@ -148,3 +148,10 @@ terraform -chdir=infra/aws apply   # 新しい公開 DNS 名を CloudFront に�
 | DB のバックアップ | 毎日 4 時（日本時間）に `pg_dump` を S3 へ。30 日で消える。消す前のもの（`db/final/`）は消えない |
 | 予算の通知の数え方 | タグ `Project=culitage` の費用だけ（アカウントにほかのアプリもあるため）。タグを請求で使えるように有効にする |
 | SSH | 開けない。作業は SSM（Session Manager）で行う |
+| GitHub の OIDC の条件 | このリポジトリは、変わらない番号つきの sub（`repo:Fumiko2026@347775838/Culitage@1497723288:ref:refs/heads/main`）を送る。名前だけの形では合わなかった（初めてのデプロイで見つかった） |
+
+## 6. 作った記録（2026-12-20）
+
+- tabilog のアカウント（末尾 8368）に、Terraform で 30 個の資源を作った。tabilog の資源は変えていない
+- 公開の URL：https://d21t8bty8z3xlu.cloudfront.net
+- 初めてのデプロイ（CD）：テスト、イメージ、デプロイ、本番のスモークテストがすべて通った
