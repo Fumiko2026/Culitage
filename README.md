@@ -10,6 +10,7 @@
 - [DB 設計](docs/db-design.md)
 - [API 設計](docs/api-design.md)（[OpenAPI](docs/api/openapi.yaml)）
 - [テストの方針](docs/testing.md)
+- [AWS へのデプロイ](docs/deploy-aws.md)
 - [無形文化遺産の食シリーズ 候補一覧](docs/ich-food-candidates.md)
 
 ## 技術スタック
