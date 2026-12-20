@@ -1,0 +1,170 @@
+name: CD
+
+# main に入ったら、テストをすべて通したうえで AWS（EC2）にデプロイし、本番の URL で確かめる（docs/deploy-aws.md）。
+#   1. テスト：バックエンド（./gradlew build）、フロント（lint・OpenAPI・テスト・ビルド）、E2E（本物のバックエンド）
+#   2. イメージ：ARM のランナーで backend と frontend のイメージを作り、ECR に置く（タグはコミット）
+#   3. デプロイ：EC2 用のファイルを S3 に置き、SSM で EC2 に deploy.sh を動かしてもらう
+#   4. 確認：本番の URL でスモークテスト
+# AWS へは OIDC でつなぐ（長く使える鍵は持たない）。必要な設定（リポジトリの Variables。terraform output の値）：
+#   AWS_DEPLOY_ROLE_ARN、INSTANCE_ID、BACKUPS_BUCKET、PRODUCTION_URL
+# AWS_DEPLOY_ROLE_ARN が空のあいだ（環境を作る前、消したあと）は、テストだけを行い、デプロイは飛ばす
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# デプロイは 1 つずつ。走っている途中のものは止めない（中途半端なデプロイを避ける）
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ap-northeast-1
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build and test
+        run: ./gradlew build
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:api
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: E2E
+        run: npm run e2e
+
+  images:
+    needs: [backend, frontend, e2e]
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    # EC2 は ARM（t4g）なので、ARM のランナーで作る（エミュレーションより速い）
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$REGISTRY/culitage/backend:$TAG" backend
+          docker build -t "$REGISTRY/culitage/frontend:$TAG" frontend
+          docker push "$REGISTRY/culitage/backend:$TAG"
+          docker push "$REGISTRY/culitage/frontend:$TAG"
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      INSTANCE_ID: ${{ vars.INSTANCE_ID }}
+      BACKUPS_BUCKET: ${{ vars.BACKUPS_BUCKET }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      # EC2 の中で使うファイル（本番の compose、デプロイ、バックアップ）を S3 に置く
+      - name: Upload deploy files
+        run: aws s3 cp infra/ec2/ "s3://$BACKUPS_BUCKET/deploy/" --recursive --exclude "user-data.sh"
+      # SSM で EC2 に、ファイルを取ってきて deploy.sh を動かしてもらう。終わるまで待ち、結果を出す
+      - name: Deploy on EC2
+        run: |
+          COMMANDS=$(jq -cn --arg b "$BACKUPS_BUCKET" --arg t "$TAG" '{commands: [
+            "mkdir -p /opt/culitage",
+            "aws s3 cp s3://\($b)/deploy/ /opt/culitage/ --recursive",
+            "bash /opt/culitage/deploy.sh \($t)"]}')
+          ID=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "culitage deploy $TAG" --parameters "$COMMANDS" --timeout-seconds 900 \
+            --query Command.CommandId --output text)
+          echo "SSM のコマンド：$ID"
+          for i in $(seq 1 90); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$ID" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in
+              Success) break ;;
+              Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --command-id "$ID" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text | tail -60
+          if [ "$STATUS" != "Success" ]; then
+            echo "::error::デプロイに失敗しました（$STATUS）。EC2 で docker compose logs を確かめてください"
+            exit 1
+          fi
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      # 本番の URL で、画面と API が応答するか（ログインしていない API は 401 の決まった形）
+      - name: Smoke test
+        run: |
+          curl -fsS -o /dev/null -w "login: %{http_code}\n" "$URL/login"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/csrf")" = 204
+          curl -s "$URL/api/me" | grep -q '"code":"UNAUTHENTICATED"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://${URL#https://}/login")" = 301 # HTTP は HTTPS へ
+          echo "スモークテストが通りました：$URL"

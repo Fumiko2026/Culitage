@@ -100,7 +100,16 @@ terraform apply
 cd ../..
 ```
 
-3. GitHub の Variables に `AWS_DEPLOY_ROLE_ARN`（`terraform output github_deploy_role_arn`）を入れる。以降は、main にマージすると CD がイメージを作ってデプロイする（CD は次の PR）
+3. GitHub のリポジトリの Variables（秘密ではない設定）に、`terraform output` の値を入れる
+
+   | Variable | 値 |
+   |---|---|
+   | `AWS_DEPLOY_ROLE_ARN` | `github_deploy_role_arn` |
+   | `INSTANCE_ID` | `instance_id` |
+   | `BACKUPS_BUCKET` | `backups_bucket` |
+   | `PRODUCTION_URL` | `url` |
+
+   入れたら、Actions の CD を手で動かす（`workflow_dispatch`）と、初めてのデプロイになる。以降は、main にマージするたびに CD（`.github/workflows/cd.yml`）が、テスト → ARM のイメージを ECR へ → SSM で EC2 にデプロイ → 本番でスモークテスト、を行う。`AWS_DEPLOY_ROLE_ARN` が空なら、テストだけでデプロイは飛ばす
 4. 予算の通知の確認のメールが届くので、開いて購読を確かめる
 
 ### 止める（公開しない間。月 2 ドルほど）
