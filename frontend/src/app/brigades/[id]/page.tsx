@@ -7,7 +7,7 @@ import { TopicCard } from "@/components/TopicCard";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { WorldMap } from "@/components/WorldMap";
 import { useBrigade } from "@/lib/brigade-context";
-import { useHeritage } from "@/lib/heritage";
+import { countryNames, useHeritage } from "@/lib/heritage";
 import { useStamps } from "@/lib/stamps";
 
 // 画面 3：旅団ホーム（お題とお題クリア、世界地図とスタンプ、タイムライン。FR-TEAM-06、07、FR-MAP、FR-POST-04）
@@ -33,7 +33,11 @@ export default function BrigadeHome() {
     <>
       <PageHeader title={`🚩 ${brigade.name}`} back="/brigades" />
       <main className="space-y-4 p-4">
-        <TopicCard brigadeId={brigade.id} topic={topic} />
+        <TopicCard
+          brigadeId={brigade.id}
+          topic={topic}
+          countryNames={topic && h ? countryNames(h.siteById.get(topic.site.id) ?? { countryCodes: [] }, h) : undefined}
+        />
 
         <section className="space-y-2">
           <div className="flex items-end justify-between gap-2">
@@ -67,7 +71,7 @@ export default function BrigadeHome() {
             }}
             empty={
               <>
-                まだ投稿がありません。「🔍 遺産を探す」から世界遺産をえらんで、その土地の料理を作ってみましょう！
+                まだ投稿がありません。「🔍 遺産を探す」から世界遺産をえらんで、その遺産がある国の料理を作ってみましょう！
               </>
             }
           />

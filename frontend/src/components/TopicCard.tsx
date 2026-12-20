@@ -4,7 +4,16 @@ import { SiteName } from "./SiteName";
 import { Card, LinkButton } from "./ui";
 
 // 旅団ホームのお題（FR-TEAM-06）とお題クリア（FR-TEAM-07）
-export function TopicCard({ brigadeId, topic }: { brigadeId: string; topic: Topic | null }) {
+export function TopicCard({
+  brigadeId,
+  topic,
+  countryNames,
+}: {
+  brigadeId: string;
+  topic: Topic | null;
+  /** お題の遺産がある国の名前（「〇〇の料理を作ろう」に使う。2026-12-20 決定） */
+  countryNames?: string;
+}) {
   return (
     <Card className={`bg-gradient-to-br ${topic?.clearedBy ? "from-yellow-100 to-orange-100" : "from-orange-50 to-amber-50"}`}>
       {topic?.clearedBy ? (
@@ -24,6 +33,9 @@ export function TopicCard({ brigadeId, topic }: { brigadeId: string; topic: Topi
           ) : (
             // 決めた人が旅団を抜けたら、名前は出さない（2026-12-16 決定）
             topic.setBy && <p className="mt-1 text-xs text-stone-500">{topic.setBy.displayName}さんが決めました</p>
+          )}
+          {!topic.clearedBy && countryNames && (
+            <p className="mt-1 text-sm text-orange-800">🍳 {countryNames}の料理を作ろう</p>
           )}
           <div className="mt-3 flex gap-2">
             {topic.clearedBy ? (

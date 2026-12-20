@@ -27,6 +27,11 @@ describe("TopicCard", () => {
     expect(href("変える")).toBe("/brigades/b1/sites");
   });
 
+  it("お題の遺産がある国の料理を作ろうと出す", () => {
+    render(<TopicCard brigadeId="b1" topic={topic()} countryNames="中華人民共和国" />);
+    expect(screen.getByText("🍳 中華人民共和国の料理を作ろう")).toBeDefined();
+  });
+
   it("決めた人が旅団を抜けたら、名前は出さない", () => {
     render(<TopicCard brigadeId="b1" topic={topic({ setBy: null })} />);
     expect(screen.queryByText(/さんが決めました/)).toBeNull();
