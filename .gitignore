@@ -26,3 +26,10 @@ frontend/out/
 frontend/coverage/
 npm-debug.log*
 
+
+# infra（Terraform）。道具の本体と状態はコミットしない（.terraform.lock.hcl はコミットする）
+infra/**/.terraform/
+infra/**/*.tfstate
+infra/**/*.tfstate.*
+infra/**/*.tfvars
+infra/**/crash.log

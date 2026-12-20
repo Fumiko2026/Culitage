@@ -38,7 +38,8 @@ import tools.jackson.databind.ObjectMapper;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, ObjectMapper mapper, SecurityContextRepository contextRepository)
+    SecurityFilterChain filterChain(HttpSecurity http, ObjectMapper mapper, SecurityContextRepository contextRepository,
+            @org.springframework.beans.factory.annotation.Value("${app.secure-cookies:false}") boolean secureCookies)
             throws Exception {
         http
                 .securityContext(context -> context.securityContextRepository(contextRepository))
@@ -50,7 +51,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfRepository())
+                        .csrfTokenRepository(csrfRepository(secureCookies))
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 // 標準のフォームログインと Basic 認証は使わない
@@ -70,8 +71,13 @@ class SecurityConfig {
     }
 
     /** CSRF トークンの Cookie（XSRF-TOKEN）。JS が読んでヘッダーで送るので HttpOnly にしない（Secure は HTTPS のとき自動）。認証の Cookie ではない */
-    private static CookieCsrfTokenRepository csrfRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    private static CookieCsrfTokenRepository csrfRepository(boolean secure) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        if (secure) {
+            // 本番は CloudFront（HTTPS）から HTTP で届くので、Secure を自動で判定できない。設定で必ず付ける
+            repository.setCookieCustomizer(cookie -> cookie.secure(true));
+        }
+        return repository;
     }
 
     /** 認証の保存先。セッション（Spring Session JDBC）。ログイン API が {@link SessionLogin} で保存する */

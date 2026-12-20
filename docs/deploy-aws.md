@@ -81,20 +81,61 @@ AWS が公開している料金のデータ（Price List）で、2026-12-16 に�
 - 公開 IPv4 は、EC2 を止めると手放す（固定の IP（Elastic IP）は使わない。止めている間も料金がかかるため）。動かし直すと IP が変わるので、CloudFront の行き先を Terraform で更新する（手順は 4 章）
 - 参考：RDS は止めても 7 日で自動で起動し、止めている間もストレージの料金はかかる（AWS のドキュメントで確かめた）。EC2 1 台の構成では、この心配がない
 
-## 4. 運用（止める・動かす・消す・作り直す）
+## 4. 手順
 
-次の PR で、手順をスクリプトと README にする。ここでは流れだけを書く。
+コードは `infra/`（`bootstrap/`：Terraform の状態を置く S3 バケット、`aws/`：本体、`ec2/`：EC2 の中で動かすファイル）。
+コマンドは、AWS にログインした状態（`aws sso login` など）で、リポジトリのいちばん上から動かす。**AWS に作る・消す操作はお金に関わるので、動かす前に必ず確かめる**。
 
-| すること | 流れ |
+### 初めて作る
+
+```bash
+# 1. Terraform の状態を置く S3 バケット（最初に 1 回だけ）
+cd infra/bootstrap && terraform init && terraform apply && cd ../..
+
+# 2. 本体。メールの宛先は terraform.tfvars（コミットしない）に書く：alert_email = "..."
+#    アカウントに GitHub の OIDC プロバイダーがすでにあれば、create_github_oidc_provider = false も書く
+cd infra/aws
+terraform init -backend-config="bucket=culitage-tfstate-<アカウント ID>"
+terraform apply
+cd ../..
+```
+
+3. GitHub の Variables に `AWS_DEPLOY_ROLE_ARN`（`terraform output github_deploy_role_arn`）を入れる。以降は、main にマージすると CD がイメージを作ってデプロイする（CD は次の PR）
+4. 予算の通知の確認のメールが届くので、開いて購読を確かめる
+
+### 止める（公開しない間。月 2 ドルほど）
+
+```bash
+ID=$(terraform -chdir=infra/aws output -raw instance_id)
+aws ssm send-command --instance-ids "$ID" --document-name AWS-RunShellScript \
+  --parameters 'commands=["bash /opt/culitage/backup.sh daily"]'
+aws ec2 stop-instances --instance-ids "$ID"
+```
+
+### 動かす
+
+```bash
+aws ec2 start-instances --instance-ids "$ID"
+aws ec2 wait instance-running --instance-ids "$ID"
+terraform -chdir=infra/aws apply   # 新しい公開 DNS 名を CloudFront に入れる（反映に数分）
+```
+
+### 消す（講師の承認のあと）
+
+1. `backup.sh final` で、消えない場所（`db/final/`）に DB のバックアップを取る
+2. `terraform -chdir=infra/aws destroy`。写真とバックアップの S3 バケットは `prevent_destroy` で守っているので、そのままでは止まる。`-target` で、バケット以外を消す（バケットは残す）
+3. 残るもの：写真とバックアップの S3（数 GB で月 0.1 ドル以下）、Terraform の状態の S3
+
+### 作り直す
+
+`terraform apply` → デプロイ → バックアップから DB を戻す（`gunzip -c バックアップ | docker compose exec -T postgres psql -U culitage -d culitage`）
+
+## 5. 決めたこと（2026-12-20）
+
+| 項目 | 決定 |
 |---|---|
-| 初めて作る | Terraform の状態を置く S3 バケットを作る → `terraform apply` → イメージをビルドして ECR に置く → EC2 で起動 → 本番の URL でスモークテスト |
-| 止める（公開しない間） | DB のバックアップを S3 に取る → EC2 を止める |
-| 動かす | EC2 を起動 → `terraform apply`（CloudFront の行き先を新しい IP に）→ スモークテスト |
-| 消す（講師の承認のあと） | DB のバックアップを S3 に取る → EBS のスナップショットを取る → `terraform destroy`（写真とバックアップの S3 バケットは残す設定にする）。残したものにかかる料金を確かめる |
-| 作り直す | `terraform apply` → バックアップから DB を戻す → 写真は S3 に残っている |
-
-## 5. まだ決めていないこと（次の PR で決める）
-
-- Terraform の状態（どこまで作ったかの記録）を置く S3 バケットの名前と作り方
-- CloudFront から届いたことを、Spring Boot に HTTPS として扱わせる方法（Cookie の `Secure` のため）
-- DB のバックアップを何日分残すか
+| Terraform の状態 | S3 バケット `culitage-tfstate-<アカウント ID>`（`infra/bootstrap` で作る。版を残し、公開しない）。同時の実行は `use_lockfile` で防ぐ |
+| Cookie の `Secure` | CloudFront から EC2 へは HTTP で届くので、自動では判定できない。本番は設定（`SECURE_COOKIES=true`）で必ず付ける |
+| DB のバックアップ | 毎日 4 時（日本時間）に `pg_dump` を S3 へ。30 日で消える。消す前のもの（`db/final/`）は消えない |
+| 予算の通知の数え方 | タグ `Project=culitage` の費用だけ（アカウントにほかのアプリもあるため）。タグを請求で使えるように有効にする |
+| SSH | 開けない。作業は SSM（Session Manager）で行う |
