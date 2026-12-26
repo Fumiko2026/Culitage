@@ -16,6 +16,10 @@ Phase 8 のデプロイの構成と費用、止め方・作り直し方。[devel
 
 ## 2. 構成
 
+![インフラ構成図](images/architecture.svg)
+
+下の図は、設計のときに書いた流れの図（中身は同じ）。
+
 ```mermaid
 flowchart LR
     U[スマホのブラウザ] -- HTTPS --> CF[CloudFront<br>xxxx.cloudfront.net]
