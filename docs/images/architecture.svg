@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" font-family="'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif">
+  <title>Culitage のインフラ構成（AWS 東京リージョン）</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#44403c"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker>
+    <style>
+      .t{font-size:17px;font-weight:700;fill:#1c1917}.s{font-size:13px;fill:#57534e}.l{font-size:13px;fill:#44403c}
+      .box{fill:#fff;stroke:#a8a29e;stroke-width:1.5;rx:12}.line{stroke:#44403c;stroke-width:2;fill:none;marker-end:url(#a)}
+      .cd{stroke:#7c3aed;stroke-width:2;fill:none;stroke-dasharray:7 5;marker-end:url(#g)}.cdl{font-size:13px;fill:#6d28d9}
+      .dot{stroke:#0e7490;stroke-width:2;fill:none;stroke-dasharray:3 4;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1200" height="780" fill="#fffbeb"/>
+  <text x="40" y="44" font-size="24" font-weight="800" fill="#1c1917">Culitage（世界遺産ごはん旅団）のインフラ構成</text>
+  <text x="40" y="762" class="s">* 写真のファイルはサーバーを通らない。サーバーは、届いた写真の先頭を読んで形式を確かめ、要らなくなった写真を消す。</text>
+  <text x="40" y="70" class="s">EC2 1 台にアプリと DB をまとめた構成。Terraform（infra/aws）ですべて作り、いつでも作り直せる。月 約 21 ドル（止めると 約 2 ドル）</text>
+
+  <!-- 利用者 -->
+  <rect x="40" y="250" width="150" height="110" class="box"/>
+  <text x="115" y="292" text-anchor="middle" font-size="30">📱</text>
+  <text x="115" y="322" text-anchor="middle" class="t">ブラウザ</text>
+  <text x="115" y="342" text-anchor="middle" class="s">スマホ・PC</text>
+
+  <!-- AWS -->
+  <rect x="235" y="95" width="700" height="655" rx="16" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+  <text x="255" y="122" class="t" fill="#b45309">AWS 東京リージョン（ap-northeast-1）</text>
+
+  <!-- CloudFront -->
+  <rect x="265" y="250" width="170" height="110" class="box" stroke="#8b5cf6"/>
+  <text x="350" y="285" text-anchor="middle" class="t">CloudFront</text>
+  <text x="350" y="307" text-anchor="middle" class="s">HTTPS の入口</text>
+  <text x="350" y="326" text-anchor="middle" class="s">HTTP → HTTPS</text>
+  <text x="350" y="345" text-anchor="middle" class="s">画面の部品だけキャッシュ</text>
+
+  <!-- VPC / EC2 -->
+  <rect x="470" y="140" width="440" height="340" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="488" y="164" class="l" fill="#15803d">VPC・公開サブネット ／ セキュリティグループ：CloudFront からの 80 番だけ（SSH なし）</text>
+  <rect x="490" y="178" width="400" height="285" rx="12" fill="#fff" stroke="#ea580c" stroke-width="2"/>
+  <text x="508" y="204" class="t">EC2 t4g.small（ARM・2GB）</text>
+  <text x="508" y="223" class="s">Amazon Linux 2023 ＋ Docker Compose</text>
+  <rect x="510" y="240" width="170" height="80" class="box"/>
+  <text x="595" y="272" text-anchor="middle" class="t">frontend</text>
+  <text x="595" y="294" text-anchor="middle" class="s">Next.js（80 番）</text>
+  <rect x="700" y="240" width="170" height="80" class="box"/>
+  <text x="785" y="272" text-anchor="middle" class="t">backend</text>
+  <text x="785" y="294" text-anchor="middle" class="s">Spring Boot（Java 21）</text>
+  <rect x="700" y="355" width="170" height="90" class="box"/>
+  <text x="785" y="388" text-anchor="middle" class="t">PostgreSQL 18</text>
+  <text x="785" y="410" text-anchor="middle" class="s">EBS 20GB に保存</text>
+  <text x="785" y="429" text-anchor="middle" class="s">外には開けない</text>
+  <path d="M680 280H698" class="line"/>
+  <text x="689" y="335" text-anchor="middle" class="s">/api</text>
+  <path d="M785 320V353" class="line"/>
+  <rect x="510" y="355" width="170" height="90" class="box"/>
+  <text x="595" y="388" text-anchor="middle" class="t">backup.sh</text>
+  <text x="595" y="410" text-anchor="middle" class="s">毎日 4:00 に pg_dump</text>
+  <path d="M698 400H682" class="line"/>
+
+  <!-- S3 / SSM / ECR -->
+  <rect x="265" y="520" width="200" height="95" class="box" stroke="#16a34a"/>
+  <text x="365" y="553" text-anchor="middle" class="t">S3（写真）</text>
+  <text x="365" y="575" text-anchor="middle" class="s">非公開。署名付き URL で</text>
+  <text x="365" y="594" text-anchor="middle" class="s">ブラウザと直接やり取り*</text>
+  <rect x="490" y="520" width="190" height="95" class="box" stroke="#16a34a"/>
+  <text x="585" y="553" text-anchor="middle" class="t">S3（バックアップ）</text>
+  <text x="585" y="575" text-anchor="middle" class="s">DB を 30 日分</text>
+  <text x="585" y="594" text-anchor="middle" class="s">消す前の分は残す</text>
+  <rect x="705" y="520" width="205" height="95" class="box" stroke="#0e7490"/>
+  <text x="807" y="553" text-anchor="middle" class="t">SSM</text>
+  <text x="807" y="575" text-anchor="middle" class="s">Parameter Store（DB の</text>
+  <text x="807" y="594" text-anchor="middle" class="s">パスワード）・Run Command</text>
+  <rect x="705" y="640" width="205" height="90" class="box" stroke="#0e7490"/>
+  <text x="807" y="673" text-anchor="middle" class="t">ECR</text>
+  <text x="807" y="695" text-anchor="middle" class="s">コンテナのイメージ（ARM）</text>
+  <rect x="265" y="640" width="415" height="90" class="box" stroke="#dc2626"/>
+  <text x="285" y="672" class="t">守りと費用</text>
+  <text x="285" y="694" class="s">IAM ロールは最小の権限。長く使える鍵は持たない</text>
+  <text x="285" y="714" class="s">AWS Budgets：月 10 ドルを超えそうならメール（タグ Project=culitage）</text>
+
+  <!-- 利用者の流れ -->
+  <path d="M190 305H263" class="line"/>
+  <text x="226" y="296" text-anchor="middle" class="s">HTTPS</text>
+  <path d="M435 300Q462 300 508 285" class="line"/>
+  <path d="M115 360V567H263" class="line"/>
+  <text x="125" y="470" class="s">写真のアップロード</text>
+  <text x="125" y="489" class="s">・表示（15 分の URL）</text>
+  <path d="M595 445V518" class="line"/>
+
+  <!-- GitHub -->
+  <rect x="975" y="250" width="190" height="170" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1070" y="282" text-anchor="middle" class="t">GitHub Actions</text>
+  <text x="1070" y="306" text-anchor="middle" class="s">main に入ったら</text>
+  <text x="1070" y="328" text-anchor="middle" class="s">① テスト（単体・E2E）</text>
+  <text x="1070" y="348" text-anchor="middle" class="s">② ARM のイメージ</text>
+  <text x="1070" y="368" text-anchor="middle" class="s">③ デプロイ</text>
+  <text x="1070" y="388" text-anchor="middle" class="s">④ スモークテスト</text>
+  <text x="1070" y="408" text-anchor="middle" class="cdl">OIDC で AWS に入る</text>
+  <path d="M1070 420V685H912" class="cd"/>
+  <text x="1080" y="660" class="cdl">push</text>
+  <path d="M1030 420V567H912" class="cd"/>
+  <text x="1040" y="555" class="cdl">命令</text>
+  <path d="M830 518V465" class="cd"/>
+  <text x="840" y="500" class="cdl">deploy.sh を実行</text>
+</svg>

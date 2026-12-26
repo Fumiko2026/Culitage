@@ -11,6 +11,7 @@ public enum ErrorCode {
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "ログインしていません"),
     BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED, "ユーザー ID またはパスワードが違います"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "この操作をする権限がありません"),
+    GUEST_FORBIDDEN(HttpStatus.FORBIDDEN, "ゲストではできません。新規登録すると使えます"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "CSRF トークンが正しくありません"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "見つかりません"),
     LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "このユーザー ID はすでに使われています"),

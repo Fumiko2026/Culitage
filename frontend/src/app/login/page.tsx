@@ -3,9 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, ErrorText, Field, inputClass } from "@/components/ui";
-import { takeAfterLogin, useAuth } from "@/lib/auth";
+import { takeAfterLogin, useAuth, type AuthResult } from "@/lib/auth";
 
-// 画面 1：ログイン／新規登録（FR-AUTH-01、02）
+// 登録しないで試すための、みんなで使うアカウント（FR-AUTH-04）。公開の値で、秘密ではない。
+// バックエンドの Guest.java と同じ値にする
+const GUEST = { loginId: "culitage_guest", password: "sekai-gohan" };
+
+// 画面 1：ログイン／新規登録（FR-AUTH-01、02、04）
 export default function LoginPage() {
   const { status, login, signUp } = useAuth();
   const router = useRouter();
@@ -22,16 +26,20 @@ export default function LoginPage() {
     if (status === "authenticated") router.replace(takeAfterLogin());
   }, [status, router]);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function send(action: () => Promise<AuthResult>) {
     setSending(true);
-    const r = mode === "login" ? await login(loginId.trim(), password) : await signUp(loginId.trim(), password, displayName);
+    const r = await action();
     setSending(false);
     if (!r.ok) {
       setError(r.error);
       setFieldErrors(r.fieldErrors);
     }
     // 成功したら、上の useEffect が移す
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void send(() => (mode === "login" ? login(loginId.trim(), password) : signUp(loginId.trim(), password, displayName)));
   }
 
   return (
@@ -100,6 +108,27 @@ export default function LoginPage() {
           {mode === "login" ? "ログイン" : "登録して始める"}
         </Button>
       </form>
+
+      <section aria-labelledby="guest-title" className="rounded-2xl border border-amber-200 bg-white p-4 text-sm text-stone-700">
+        <h2 id="guest-title" className="font-bold text-stone-800">
+          👀 登録しないで試す
+        </h2>
+        <p className="mt-1">見本の旅団で、地図や投稿を試せます。みんなで使うアカウントなので、毎日最初の状態に戻ります。</p>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt>ユーザー ID</dt>
+          <dd className="font-mono font-bold">{GUEST.loginId}</dd>
+          <dt>パスワード</dt>
+          <dd className="font-mono font-bold">{GUEST.password}</dd>
+        </dl>
+        <Button
+          variant="secondary"
+          className="mt-3 w-full"
+          disabled={sending}
+          onClick={() => void send(() => login(GUEST.loginId, GUEST.password))}
+        >
+          ゲストで試す
+        </Button>
+      </section>
     </main>
   );
 }

@@ -3,6 +3,7 @@ package com.culitage.auth;
 import com.culitage.api.ApiException;
 import com.culitage.api.ErrorCode;
 import com.culitage.api.Validation;
+import com.culitage.guest.Guest;
 import com.culitage.photo.PhotoService;
 import com.culitage.user.Me;
 import com.culitage.user.UserRepository;
@@ -62,13 +63,16 @@ class AuthService {
                 .require(password != null && !password.isEmpty(), "password", "入力してください")
                 .throwIfInvalid();
         // 失敗が続いたユーザー ID は、しばらく受け付けない（総当たり対策。正しいパスワードでも）
-        if (attempts.isBlocked(loginId)) {
+        boolean guest = Guest.isLoginId(loginId);
+        if (!guest && attempts.isBlocked(loginId)) {
             throw new ApiException(ErrorCode.TOO_MANY_ATTEMPTS, null);
         }
         var credentials = users.findCredentials(loginId);
         boolean matches = encoder.matches(password, credentials.map(c -> c.passwordHash()).orElse(dummyHash));
         if (credentials.isEmpty() || !matches) {
-            attempts.recordFailure(loginId);
+            if (!guest) {
+                attempts.recordFailure(loginId);
+            }
             throw new ApiException(ErrorCode.BAD_CREDENTIALS, null);
         }
         attempts.recordSuccess(loginId);
@@ -89,6 +93,7 @@ class AuthService {
      */
     @org.springframework.transaction.annotation.Transactional
     Me updateProfile(UUID id, JsonNode body) {
+        Guest.forbid(id);
         Me current = currentUser(id, () -> { });
         Validation v = new Validation();
         String displayName = current.displayName();

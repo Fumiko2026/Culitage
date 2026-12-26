@@ -7,7 +7,7 @@
 | バックエンド（結合） | JUnit 5、Spring Boot Test、MockMvc、Testcontainers（PostgreSQL 18） | `backend/src/test/java/` | `HealthApiTest`（死活）、`SecurityFoundationTest`（401・403・404・500、CSRF）、`SchemaTest`（DB の制約、キック、スタンプ） |
 | API 契約（OpenAPI との一致） | json-schema-validator（バックエンドのテストの中）、Redocly CLI（定義の検査） | `OpenApiContract`、`redocly.yaml` | エラーの形が OpenAPI の `Problem` に合うか、エラーコードの一覧が同じか |
 | フロント（単体） | Vitest、React Testing Library | `frontend/src/**/*.test.ts(x)` | `SiteName.test.tsx`（部品）、`api.test.ts`（API の呼び出し、CSRF） |
-| E2E | Playwright（スマホの画面）、本物のバックエンド・DB・S3（docker compose の `e2e` プロファイル） | `frontend/e2e/` | `auth.spec.ts`（登録・ログイン・表示名）、`two-users.spec.ts`（招待 → お題 → 写真つき投稿 → スタンプとお題クリア → 団長が削除）、`permissions.spec.ts`（旅団の外の人、団員の権限を API でも確かめる） |
+| E2E | Playwright（スマホの画面）、本物のバックエンド・DB・S3（docker compose の `e2e` プロファイル） | `frontend/e2e/` | `auth.spec.ts`（登録・ログイン・表示名）、`two-users.spec.ts`（招待 → お題 → 写真つき投稿 → スタンプとお題クリア → 団長が削除）、`permissions.spec.ts`（旅団の外の人、団員の権限を API でも確かめる）、`guest.spec.ts`（ゲストで見本の旅団を見る。できない操作） |
 
 > 結合テスト：画面からは呼ばず、API を実際に呼んで、DB まで通して確かめるテスト。
 > Testcontainers：テストのたびに、Docker で本物の PostgreSQL を起動してくれる道具。

@@ -121,6 +121,12 @@ public class ObjectStorage {
                 .url().toString());
     }
 
+    /** サーバーが持つファイルを置く（ゲストの見本の絵だけ。利用者の写真は、署名付き POST で直接送る）。 */
+    public void put(String key, String contentType, byte[] body) {
+        s3.putObject(r -> r.bucket(props.bucket()).key(key).contentType(contentType),
+                software.amazon.awssdk.core.sync.RequestBody.fromBytes(body));
+    }
+
     /** ファイルのサイズ。無ければ空。 */
     public Optional<Long> size(String key) {
         try {

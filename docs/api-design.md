@@ -35,6 +35,10 @@ RaiseChat と同じ。
 - ユーザー ID とパスワードでログインし、セッション Cookie（`SESSION`、`HttpOnly; Secure; SameSite=Lax`）を発行する。ログイン成功時にセッション ID を作り直す。新規登録が成功したら、そのままログイン済みにする。
 - ログインの失敗は、ユーザー ID がない場合もパスワードが違う場合も、同じ応答（`401`、`BAD_CREDENTIALS`）にする。同じユーザー ID で 15 分間に 5 回失敗したら、15 分間ログインできない（`429`）。
 - パスワードは 8〜72 バイト（BCrypt の入力の上限）。ログに出さない。
+- **ゲスト**（FR-AUTH-04、05）：ユーザー ID `culitage_guest`、パスワード `sekai-gohan`。ログイン画面と README に載せる、公開の値（秘密ではない）。ログインは、ふつうのログイン API を使う。
+  - 失敗の回数は数えない（だれかがわざと間違えて、ほかの人のゲストログインを止められないように）。
+  - みんなで使うアカウントなので、次の操作は `403`（`GUEST_FORBIDDEN`）：プロフィールの変更（`PATCH /me`）、招待リンクの発行、招待リンクでの参加、旅団から抜ける。とくに参加を止めるのは、本物の旅団の投稿が、ゲストを使うすべての人に見えてしまうため（NFR-03）。
+  - 毎日 4:30（日本時間）と起動のときに、ゲストのデータと見本の旅団を消して、作り直す。ゲストと見本の団長は、決まった UUID で見分ける。同じユーザー ID を先にほかの人が登録していたら、その人のデータには触らず、ゲストを作らない（ログに警告を出す）。
 - CSRF 対策：`GET /api/csrf` で `XSRF-TOKEN` Cookie を受け取り、状態を変える API（POST、PUT、PATCH、DELETE）では、ヘッダー `X-XSRF-TOKEN` に同じ値を入れる。ないと `403`（`CSRF_INVALID`）。
 - 同一オリジン（ALB が `/api` を Spring Boot へ振り分ける）。CORS は使わない。
 
@@ -75,6 +79,7 @@ RFC 9457 の Problem Details（`application/problem+json`）。`code` はフロ�
 | 401 | `UNAUTHENTICATED` | ログインしていない、セッション切れ |
 | 401 | `BAD_CREDENTIALS` | ログインの失敗 |
 | 403 | `FORBIDDEN` | 権限がない |
+| 403 | `GUEST_FORBIDDEN` | ゲストにはできない操作（1.2 節） |
 | 403 | `CSRF_INVALID` | CSRF トークンがない・正しくない |
 | 404 | `NOT_FOUND` | ない、または団員でないので見せない |
 | 409 | `LOGIN_ID_TAKEN` | ユーザー ID がすでに使われている |
@@ -272,6 +277,7 @@ MVP の機能要件が、すべてどれかの API で満たせることを確�
 | FR-AUTH-01 | `POST /auth/signup` |
 | FR-AUTH-02 | `POST /auth/login`、`POST /auth/logout` |
 | FR-AUTH-03 | `GET /me`、`PATCH /me`、`POST /uploads` |
+| FR-AUTH-04、05 | `POST /auth/login`（1.2 節） |
 | FR-TEAM-01 | `POST /brigades` |
 | FR-TEAM-02 | `GET`／`POST /brigades/{id}/invites`、`POST …/invites/{inviteId}/revoke` |
 | FR-TEAM-03 | `GET /invites/{inviteId}`、`POST /invites/{inviteId}/accept` |

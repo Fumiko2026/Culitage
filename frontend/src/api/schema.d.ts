@@ -519,7 +519,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "BAD_CREDENTIALS" | "FORBIDDEN" | "CSRF_INVALID" | "NOT_FOUND" | "LOGIN_ID_TAKEN" | "ALREADY_MEMBER" | "CONFLICT" | "INVITE_EXPIRED" | "INVITE_REVOKED" | "TOO_MANY_ATTEMPTS" | "INTERNAL_ERROR";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "BAD_CREDENTIALS" | "FORBIDDEN" | "GUEST_FORBIDDEN" | "CSRF_INVALID" | "NOT_FOUND" | "LOGIN_ID_TAKEN" | "ALREADY_MEMBER" | "CONFLICT" | "INVITE_EXPIRED" | "INVITE_REVOKED" | "TOO_MANY_ATTEMPTS" | "INTERNAL_ERROR";
             detail?: string;
             /** @description 入力の検証のときだけ */
             errors?: {
@@ -812,7 +812,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 権限がない（FORBIDDEN）、CSRF トークンがない・正しくない（CSRF_INVALID） */
+        /** @description 権限がない（FORBIDDEN）、ゲストにはできない操作（GUEST_FORBIDDEN）、CSRF トークンがない・正しくない（CSRF_INVALID） */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
