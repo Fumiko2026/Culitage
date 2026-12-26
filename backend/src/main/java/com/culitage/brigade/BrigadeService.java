@@ -9,6 +9,7 @@ import com.culitage.brigade.BrigadeViews.Member;
 import java.util.List;
 import java.util.UUID;
 import com.culitage.brigade.BrigadeViews.Topic;
+import com.culitage.guest.Guest;
 import com.culitage.photo.PhotoService;
 import com.culitage.site.SiteService;
 import org.springframework.stereotype.Service;
@@ -106,6 +107,7 @@ class BrigadeService {
         if (access.requireMember(brigadeId, userId) == Role.LEADER) {
             throw new ApiException(ErrorCode.CONFLICT, "団長は旅団から抜けられません。旅団を削除してください");
         }
+        Guest.forbid(userId);
         photos.deleteFilesAfterCommit(photos.postPhotoKeys(brigadeId, userId));
         brigades.removeMember(brigadeId, userId);
     }

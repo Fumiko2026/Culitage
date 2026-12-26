@@ -779,7 +779,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
-      description: 権限がない（FORBIDDEN）、CSRF トークンがない・正しくない（CSRF_INVALID）
+      description: 権限がない（FORBIDDEN）、ゲストにはできない操作（GUEST_FORBIDDEN）、CSRF トークンがない・正しくない（CSRF_INVALID）
       content:
         application/problem+json:
           schema:
@@ -829,6 +829,7 @@ components:
             - UNAUTHENTICATED
             - BAD_CREDENTIALS
             - FORBIDDEN
+            - GUEST_FORBIDDEN
             - CSRF_INVALID
             - NOT_FOUND
             - LOGIN_ID_TAKEN

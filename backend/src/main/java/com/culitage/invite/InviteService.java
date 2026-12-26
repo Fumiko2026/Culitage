@@ -6,6 +6,7 @@ import com.culitage.brigade.BrigadeAccess;
 import com.culitage.brigade.BrigadeViews.BrigadeSummary;
 import com.culitage.brigade.BrigadeViews.SiteRef;
 import com.culitage.brigade.Role;
+import com.culitage.guest.Guest;
 import com.culitage.photo.PhotoUrls;
 import com.culitage.user.UserSummary;
 import java.time.Duration;
@@ -69,6 +70,7 @@ class InviteService {
     @Transactional
     Invite create(UUID brigadeId, UUID userId) {
         access.requireMember(brigadeId, userId);
+        Guest.forbid(userId);
         UUID id = jdbc.sql("INSERT INTO invites (brigade_id, created_by, expires_at) VALUES (?, ?, now() + ?::interval) "
                         + "RETURNING id")
                 .params(brigadeId, userId, VALID_FOR.toDays() + " days").query(UUID.class).single();
@@ -127,6 +129,8 @@ class InviteService {
     /** 参加する。期限切れ・無効は 410、すでに団員なら 409 */
     @Transactional
     BrigadeSummary accept(UUID inviteId, UUID userId) {
+        // 本物の旅団の投稿が、ゲストを使うすべての人に見えてしまうので、参加させない（NFR-03）
+        Guest.forbid(userId);
         Row r = row(inviteId, userId);
         switch (r.status()) {
             case "revoked" -> throw new ApiException(ErrorCode.INVITE_REVOKED, null);
